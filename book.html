@@ -615,6 +615,10 @@
         canvas.height = 540;
         const ctx = canvas.getContext('2d');
 
+        // Fill entire canvas with white background first
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, 900, 540);
+
         const bg = ctx.createLinearGradient(0, 0, 900, 130);
         bg.addColorStop(0, '#1e3a8a');
         bg.addColorStop(0.55, '#2563eb');
