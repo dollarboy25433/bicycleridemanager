@@ -119,6 +119,7 @@ async function initPostgres() {
     pool = new Pool(options);
     driver = 'postgres';
 
+    // Batch DDL + seeds into two round trips (important for high-latency cloud DBs)
     await pool.query(`
         CREATE TABLE IF NOT EXISTS rides (
             id SERIAL PRIMARY KEY,
@@ -134,33 +135,23 @@ async function initPostgres() {
             email TEXT,
             payment_method TEXT DEFAULT 'cash',
             payment_reference TEXT
-        )
-    `);
-
-    await pool.query(`
+        );
         ALTER TABLE rides
             ADD COLUMN IF NOT EXISTS national_id TEXT,
             ADD COLUMN IF NOT EXISTS email TEXT,
             ADD COLUMN IF NOT EXISTS payment_method TEXT DEFAULT 'cash',
-            ADD COLUMN IF NOT EXISTS payment_reference TEXT
-    `);
-    await pool.query("UPDATE rides SET payment_method = 'cash' WHERE payment_method IS NULL");
-    await pool.query("UPDATE rides SET payment_reference = 'CASH-LEGACY-' || id WHERE status = 'completed' AND payment_reference IS NULL");
-
-    await pool.query(`
+            ADD COLUMN IF NOT EXISTS payment_reference TEXT;
+        UPDATE rides SET payment_method = 'cash' WHERE payment_method IS NULL;
+        UPDATE rides SET payment_reference = 'CASH-LEGACY-' || id WHERE status = 'completed' AND payment_reference IS NULL;
         CREATE TABLE IF NOT EXISTS settings (
             "key" TEXT PRIMARY KEY,
             "value" TEXT NOT NULL
-        )
-    `);
-    await pool.query(`
+        );
         CREATE TABLE IF NOT EXISTS bikes (
             "number" TEXT PRIMARY KEY,
             status TEXT DEFAULT 'available',
             note TEXT
-        )
-    `);
-    await pool.query(`
+        );
         CREATE TABLE IF NOT EXISTS payments (
             reference TEXT PRIMARY KEY,
             ride_id INTEGER NOT NULL,
@@ -170,19 +161,21 @@ async function initPostgres() {
             method TEXT DEFAULT 'paystack',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             paid_at TIMESTAMP
-        )
+        );
+        INSERT INTO settings ("key", "value") VALUES ('rate_per_hour', '50'), ('auth_pin', '9198')
+            ON CONFLICT ("key") DO NOTHING;
     `);
 
-    await pool.query(`
-        INSERT INTO settings ("key", "value") VALUES ('rate_per_hour', '50'), ('auth_pin', '9198')
-        ON CONFLICT ("key") DO NOTHING
-    `);
+    const bikeParams = [];
+    const bikeTuples = [];
     for (let i = 1; i <= 20; i++) {
-        await pool.query(
-            "INSERT INTO bikes (\"number\", status) VALUES ($1, 'available') ON CONFLICT (\"number\") DO NOTHING",
-            [String(i)]
-        );
+        bikeParams.push(String(i));
+        bikeTuples.push(`($${i}, 'available')`);
     }
+    await pool.query(
+        `INSERT INTO bikes ("number", status) VALUES ${bikeTuples.join(', ')} ON CONFLICT ("number") DO NOTHING`,
+        bikeParams
+    );
 
     console.log('Database: PostgreSQL (cloud) connected and ready');
 }

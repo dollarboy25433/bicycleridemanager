@@ -775,8 +775,9 @@ app.post("/api/ocr", express.json({ limit: '10mb' }), (req, res) => {
             return res.status(400).json({ error: 'No image data provided' });
         }
 
-        // Spawn Python process
-        const python = spawn('python', ['ocr_service.py'], { cwd: __dirname });
+        // Spawn Python process (respect PYTHON_BIN; prefer python3 on Linux)
+        const pythonBin = process.env.PYTHON_BIN || (process.platform === 'win32' ? 'python' : 'python3');
+        const python = spawn(pythonBin, ['ocr_service.py'], { cwd: __dirname });
 
         let outputData = '';
         let errorData = '';
