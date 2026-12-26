@@ -146,6 +146,30 @@ async function getSetting(key) {
     return row ? row.value : null;
 }
 
+async function getAuthPin() {
+    try {
+        const row = await db.get('SELECT "value" FROM settings WHERE "key" = \'auth_pin\'');
+        return row ? String(row.value).trim() : '9198';
+    } catch (error) {
+        return '9198';
+    }
+}
+
+async function isAdminRequest(req) {
+    const provided = String(req.get('x-admin-pin') || req.query.admin_pin || '').trim();
+    return Boolean(provided) && provided === await getAuthPin();
+}
+
+function requireAdmin(req, res) {
+    return isAdminRequest(req).then(ok => {
+        if (!ok) {
+            res.status(401).json({ error: 'Admin PIN required for this action' });
+            return false;
+        }
+        return true;
+    });
+}
+
 async function getPaystackSecretKey() {
     return (process.env.PAYSTACK_SECRET_KEY || (await getSetting('paystack_secret_key')) || '').trim();
 }
@@ -215,8 +239,84 @@ function mapBookingRow(row) {
         booking_date: row.booking_date,
         duration_hours: durationHours,
         duration_label: `Booked for ${formatBookingDuration(durationHours)}`,
+        amount: Number(row.amount) || 0,
+        payment_reference: row.payment_reference || null,
+        ticket_code: row.ticket_code || null,
         status: row.status,
         created_at: row.created_at
+    };
+}
+
+function normalizePhoneForMpesa(phone) {
+    const digits = String(phone || '').replace(/\D/g, '');
+    if (!digits) return null;
+    if (digits.startsWith('0')) return `+254${digits.slice(1)}`;
+    if (digits.startsWith('254')) return `+${digits}`;
+    return `+${digits}`;
+}
+
+function generateTicketCode(bike, bookingDate) {
+    const datePart = String(bookingDate || '').replace(/-/g, '');
+    const bikePart = String(parseInt(bike, 10) || 0).padStart(3, '0');
+    const rand = Math.random().toString(36).slice(2, 7).toUpperCase();
+    return `TKT-${datePart}-${bikePart}-${rand}`;
+}
+
+async function ticketQrDataUrl(booking) {
+    try {
+        const payload = `TICKET:${booking.ticket_code}|BIKE:${booking.bike}|DATE:${booking.booking_date}|MPESA:${booking.payment_reference || ''}`;
+        return await QRCode.toDataURL(payload, { width: 240, margin: 1, errorCorrectionLevel: 'M' });
+    } catch (err) {
+        console.error('Failed to generate ticket QR:', err);
+        return null;
+    }
+}
+
+function parseDatabaseTimestamp(value) {
+    if (value instanceof Date) return value;
+    const s = String(value || '').trim();
+    if (!s) return new Date(NaN);
+    const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(s) ? s.replace(' ', 'T') : s;
+    return new Date(/[zZ]|[+-]\d{2}:?\d{2}$/.test(normalized) ? normalized : `${normalized}Z`);
+}
+
+// Abandoned unpaid bookings stop reserving a bicycle after 15 minutes
+async function expireStalePendingBookings() {
+    const cutoff = Date.now() - 15 * 60 * 1000;
+    const pending = await db.all('SELECT "id", created_at FROM bookings WHERE status = \'pending_payment\'');
+    for (const row of pending) {
+        const created = parseDatabaseTimestamp(row.created_at);
+        if (!Number.isNaN(created.getTime()) && created.getTime() < cutoff) {
+            await db.run('UPDATE bookings SET status = \'expired\' WHERE "id" = ?', [row.id]);
+        }
+    }
+}
+
+function createBookingChargePayload(booking, reference, req) {
+    const email = resolvePaystackEmail();
+    const mobileMoneyProvider = (process.env.PAYSTACK_MOBILE_MONEY_PROVIDER || 'mpesa').trim().toLowerCase();
+    const mobilePhone = normalizePhoneForMpesa(booking.phone);
+    return {
+        email,
+        amount: Math.round(Number(booking.amount) * 100),
+        currency: 'KES',
+        reference,
+        callback_url: buildCallbackUrl(req),
+        metadata: {
+            booking_id: Number(booking.id),
+            rider_name: booking.rider_name,
+            phone: booking.phone || '',
+            bike: booking.bike,
+            booking_date: booking.booking_date,
+            duration_hours: Number(booking.duration_hours),
+            custom_fields: [
+                { display_name: 'Booking ID', variable_name: 'booking_id', value: String(booking.id) },
+                { display_name: 'Bicycle', variable_name: 'bike', value: String(booking.bike) },
+                { display_name: 'Rider', variable_name: 'rider', value: String(booking.rider_name) },
+                { display_name: 'Booking Date', variable_name: 'booking_date', value: String(booking.booking_date) }
+            ]
+        },
+        mobile_money: { phone: mobilePhone, provider: mobileMoneyProvider }
     };
 }
 
@@ -236,6 +336,34 @@ async function finalizeRide(rideId, end, payment, method = 'cash', reference = n
         [end, Number(payment), paymentMethod, paymentRef, rideId]
     );
     return { ride: await getRideById(rideId) };
+}
+
+// Confirm a paid booking and issue its ride ticket
+async function finalizeBookingPayment(bookingId, mpesaCode, amount) {
+    const booking = await db.get('SELECT * FROM bookings WHERE "id" = ?', [bookingId]);
+    if (!booking) return { error: 'Booking not found', code: 404 };
+
+    const paymentRef = mpesaCode || null;
+    const ticketCode = booking.ticket_code || generateTicketCode(booking.bike, booking.booking_date);
+    await db.run(
+        'UPDATE bookings SET status = \'booked\', amount = ?, payment_reference = ?, ticket_code = ? WHERE "id" = ?',
+        [Number(amount), paymentRef, ticketCode, bookingId]
+    );
+
+    // Changing the bicycle state to "booked" on its booked day
+    if (booking.booking_date === localDateString()) {
+        const note = `Booked by ${booking.rider_name} for ${formatBookingDuration(booking.duration_hours)}`;
+        await db.run(
+            'UPDATE bikes SET status = \'booked\', note = ? WHERE CAST("number" AS INTEGER) = ?',
+            [note, Number(booking.bike)]
+        );
+    }
+
+    const mapped = mapBookingRow(await db.get('SELECT * FROM bookings WHERE "id" = ?', [bookingId]));
+    return {
+        booking: mapped,
+        ticket: { ...mapped, qr_data_url: await ticketQrDataUrl(mapped) }
+    };
 }
 
 // Paystack API helper
@@ -402,6 +530,13 @@ app.post("/api/rides", async (req, res) => {
                 unavailable: "This bicycle is unavailable. Choose another bicycle."
             };
             return res.status(400).json({ error: messages[bikeStatusRow.status] || "This bicycle is not available." });
+        }
+        const todayBooking = await db.get(
+            'SELECT "id" FROM bookings WHERE status = \'booked\' AND booking_date = ? AND LOWER(TRIM(bike)) IN (?, ?) LIMIT 1',
+            [localDateString(), normalizedBike, String(parseInt(normalizedBike, 10))]
+        );
+        if (todayBooking) {
+            return res.status(400).json({ error: "This bicycle is booked for today. Choose another bicycle." });
         }
 
         // Prevent same phone number from having multiple active rides
@@ -588,12 +723,12 @@ app.post("/api/payments/charge", async (req, res) => {
     }
 });
 
-// Step 2: Verify Paystack Charge and finalize the ride on success
+// Step 2: Verify Paystack Charge and finalize the ride or booking on success
 app.get("/api/payments/verify/:reference", async (req, res) => {
     try {
         const reference = String(req.params.reference || '').trim();
         const paymentRow = await db.get(
-            'SELECT "ride_id", amount, currency, status FROM payments WHERE reference = ?',
+            'SELECT "ride_id", "booking_id", amount, currency, status FROM payments WHERE reference = ?',
             [reference]
         );
         if (!paymentRow) {
@@ -601,11 +736,26 @@ app.get("/api/payments/verify/:reference", async (req, res) => {
         }
 
         const rideId = paymentRow.ride_id;
+        const bookingId = paymentRow.booking_id;
         const expectedAmount = paymentRow.amount;
         const currency = paymentRow.currency;
         const savedStatus = paymentRow.status;
 
         if (savedStatus === 'success') {
+            if (bookingId) {
+                const booking = mapBookingRow(await db.get('SELECT * FROM bookings WHERE "id" = ?', [bookingId]));
+                return res.json({
+                    status: 'success',
+                    already_finalized: true,
+                    reference,
+                    receipt_number: (booking && booking.payment_reference) || reference,
+                    mpesa_code: (booking && booking.payment_reference) || reference,
+                    amount: Number(expectedAmount),
+                    payment_method: 'paystack',
+                    booking,
+                    ticket: booking ? { ...booking, qr_data_url: await ticketQrDataUrl(booking) } : null
+                });
+            }
             const finalizedRide = await getRideById(rideId);
             const receiptNumber = (finalizedRide && finalizedRide.payment_reference) || reference;
             return res.json({
@@ -648,6 +798,23 @@ app.get("/api/payments/verify/:reference", async (req, res) => {
         const receiptNumber = mpesaCode || reference;
 
         await db.run("UPDATE payments SET status = 'success', paid_at = CURRENT_TIMESTAMP WHERE reference = ?", [reference]);
+
+        if (bookingId) {
+            const finalized = await finalizeBookingPayment(bookingId, receiptNumber, paidAmount);
+            if (finalized.error) {
+                return res.status(404).json({ error: finalized.error });
+            }
+            return res.json({
+                status: 'success',
+                reference,
+                receipt_number: receiptNumber,
+                mpesa_code: mpesaCode,
+                amount: paidAmount,
+                payment_method: 'paystack',
+                booking: finalized.booking,
+                ticket: finalized.ticket
+            });
+        }
 
         const finalized = await finalizeRide(rideId, Date.now(), paidAmount, 'paystack', receiptNumber);
         if (finalized.error) {
@@ -700,7 +867,7 @@ button{margin-top:16px;padding:11px 20px;border:none;border-radius:8px;backgroun
   fetch('/api/payments/verify/'+encodeURIComponent(ref)).then(r=>r.json()).then(data=>{
     const ok = data.status==='success';
     document.getElementById('title').textContent = ok ? 'Payment Successful' : 'Payment Not Completed';
-    document.getElementById('msg').textContent = ok ? 'Your ride payment has been confirmed. You can close this window and return to the dashboard.' : (data.message || data.error || 'Payment was not completed. You may retry or pay cash.');
+    document.getElementById('msg').textContent = ok ? 'Your payment has been confirmed. You can close this window and return to the app.' : (data.message || data.error || 'Payment was not completed. You may retry.');
     document.getElementById('backBtn').style.display='inline-block';
     notify(ok ? 'success' : (data.status || 'failed'));
   }).catch(err=>{
@@ -767,13 +934,19 @@ app.patch("/api/settings/:key", async (req, res) => {
 });
 
 // Get all bikes with status (optionally for a specific booking date)
+// Riders only receive statuses; booking details (rider names) are admin-only.
 app.get("/api/bikes", async (req, res) => {
     try {
+        await expireStalePendingBookings();
         const date = String(req.query.date || localDateString()).trim();
+        const admin = await isAdminRequest(req);
         const [rows, bookings] = await Promise.all([
             db.all('SELECT "number", status, note FROM bikes ORDER BY CAST("number" AS INTEGER)'),
             isValidDateString(date)
-                ? db.all('SELECT "id", bike, rider_name, booking_date, duration_hours FROM bookings WHERE status = \'booked\' AND booking_date = ?', [date])
+                ? db.all(
+                    'SELECT * FROM bookings WHERE status IN (\'booked\', \'pending_payment\') AND booking_date = ?',
+                    [date]
+                )
                 : Promise.resolve([])
         ]);
         const bookedByBike = new Map();
@@ -783,13 +956,23 @@ app.get("/api/bikes", async (req, res) => {
             const booking = bookedByBike.get(normalizeBikeNumber(row.number)) || null;
             let status = row.status;
             if (status === 'booked' && !booking) status = 'available'; // self-heal stale status
-            if (booking && (status === 'available' || status === 'booked')) status = 'booked';
+            // Only a paid booking changes the bicycle status to "booked";
+            // unpaid bookings temporarily reserve the bicycle on the booking page.
+            if (booking && booking.status === 'booked' && (status === 'available' || status === 'booked')) {
+                status = 'booked';
+            }
+            const publicNote = booking && booking.status === 'booked'
+                ? `Booked for ${formatBookingDuration(booking.duration_hours)}`
+                : row.note;
             return {
                 number: row.number,
                 status,
                 base_status: row.status,
-                note: booking ? `Booked by ${booking.rider_name} for ${formatBookingDuration(booking.duration_hours)}` : row.note,
-                booking
+                reserved: Boolean(booking && booking.status === 'pending_payment'),
+                note: admin && booking
+                    ? `Booked by ${booking.rider_name} for ${formatBookingDuration(booking.duration_hours)}`
+                    : publicNote,
+                booking: admin ? booking : null
             };
         }));
     } catch (error) {
@@ -797,9 +980,10 @@ app.get("/api/bikes", async (req, res) => {
     }
 });
 
-// Update bike status
+// Update bike status (admin only)
 app.patch("/api/bikes/:number", async (req, res) => {
     try {
+        if (!await requireAdmin(req, res)) return;
         const { number } = req.params;
         const { status, note } = req.body;
         const allowed = ['available', 'repair', 'sold', 'unavailable'];
@@ -826,9 +1010,11 @@ app.patch("/api/bikes/:number", async (req, res) => {
 
 // ===== Bookings =====
 
-// List booked bikes (optionally filtered by date)
+// List booked bikes (admin only, optionally filtered by date)
 app.get("/api/bookings", async (req, res) => {
     try {
+        if (!await requireAdmin(req, res)) return;
+        await expireStalePendingBookings();
         const date = String(req.query.date || '').trim();
         let rows;
         if (date) {
@@ -836,11 +1022,11 @@ app.get("/api/bookings", async (req, res) => {
                 return res.status(400).json({ error: "Invalid date format (use YYYY-MM-DD)" });
             }
             rows = await db.all(
-                'SELECT * FROM bookings WHERE status = \'booked\' AND booking_date = ? ORDER BY booking_date DESC, "id" DESC',
+                'SELECT * FROM bookings WHERE status IN (\'booked\', \'pending_payment\') AND booking_date = ? ORDER BY booking_date DESC, "id" DESC',
                 [date]
             );
         } else {
-            rows = await db.all('SELECT * FROM bookings WHERE status = \'booked\' ORDER BY booking_date DESC, "id" DESC');
+            rows = await db.all('SELECT * FROM bookings WHERE status IN (\'booked\', \'pending_payment\') ORDER BY booking_date DESC, "id" DESC');
         }
         res.json(rows.map(mapBookingRow));
     } catch (error) {
@@ -848,9 +1034,34 @@ app.get("/api/bookings", async (req, res) => {
     }
 });
 
-// Create a booking
+// Look up a booking ticket by ticket code or M-Pesa code (admin only)
+app.get("/api/bookings/ticket/:code", async (req, res) => {
+    try {
+        if (!await requireAdmin(req, res)) return;
+        const code = String(req.params.code || '').trim().toUpperCase();
+        if (!code) return res.status(400).json({ error: "Ticket code is required" });
+        const row = await db.get(
+            'SELECT * FROM bookings WHERE status = \'booked\' AND (UPPER(ticket_code) = ? OR UPPER(payment_reference) = ?) LIMIT 1',
+            [code, code]
+        );
+        if (!row) return res.status(404).json({ error: "No paid booking found for that ticket or M-Pesa code" });
+        const booking = mapBookingRow(row);
+        res.json({ booking, ticket: { ...booking, qr_data_url: await ticketQrDataUrl(booking) } });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Create a pending booking (phone required); payment is completed via Paystack Charge before confirmation
 app.post("/api/bookings", async (req, res) => {
     try {
+        if (!(await getPaystackSecretKey())) {
+            return res.status(503).json({
+                error: "Paystack is not configured. Add your Paystack Secret Key in Settings or set PAYSTACK_SECRET_KEY.",
+                code: "PAYSTACK_NOT_CONFIGURED"
+            });
+        }
+
         const riderName = String(req.body.rider_name || '').trim();
         const phone = String(req.body.phone || '').trim();
         let bike = normalizeBikeNumber(req.body.bike);
@@ -858,6 +1069,9 @@ app.post("/api/bookings", async (req, res) => {
         const durationHours = Number(req.body.duration_hours);
 
         if (!riderName) return res.status(400).json({ error: "Rider name is required" });
+        if (!phone || phone.replace(/\D/g, '').length < 9) {
+            return res.status(400).json({ error: "Phone number is required for M-Pesa payment" });
+        }
         if (!bike) return res.status(400).json({ error: "Bicycle is required" });
         if (!isValidDateString(bookingDate)) return res.status(400).json({ error: "Invalid booking date (use YYYY-MM-DD)" });
         if (!Number.isFinite(durationHours) || durationHours <= 0 || durationHours > 24) {
@@ -867,6 +1081,11 @@ app.post("/api/bookings", async (req, res) => {
         if (bookingDate < today) {
             return res.status(400).json({ error: "Booking date cannot be in the past" });
         }
+
+        const amount = Math.round(durationHours * (await getRatePerHour()));
+        if (amount <= 0) return res.status(400).json({ error: "Booking amount must be greater than zero" });
+
+        await expireStalePendingBookings();
 
         // Verify bicycle exists and is not out of service (bikes.number may be "1" or "001")
         const bikeRow = await db.get('SELECT "number", status FROM bikes WHERE CAST("number" AS INTEGER) = ?', [Number(bike)]);
@@ -885,9 +1104,9 @@ app.post("/api/bookings", async (req, res) => {
             if (activeRide) return res.status(400).json({ error: "This bicycle is currently in use. Stop the active ride first." });
         }
 
-        // One active booking per bicycle per day
+        // One active or pending booking per bicycle per day
         const existing = await db.get(
-            'SELECT "id" FROM bookings WHERE status = \'booked\' AND booking_date = ? AND LOWER(TRIM(bike)) IN (?, ?) LIMIT 1',
+            'SELECT "id" FROM bookings WHERE status IN (\'booked\', \'pending_payment\') AND booking_date = ? AND LOWER(TRIM(bike)) IN (?, ?) LIMIT 1',
             [bookingDate, bike, normalizeBikeNumber(bike)]
         );
         if (existing) {
@@ -895,36 +1114,115 @@ app.post("/api/bookings", async (req, res) => {
         }
 
         const inserted = await db.get(
-            'INSERT INTO bookings (bike, rider_name, phone, booking_date, duration_hours, status) VALUES (?, ?, ?, ?, ?, \'booked\') RETURNING "id"',
-            [bike, riderName, phone || null, bookingDate, durationHours]
+            'INSERT INTO bookings (bike, rider_name, phone, booking_date, duration_hours, amount, status) VALUES (?, ?, ?, ?, ?, ?, \'pending_payment\') RETURNING "id"',
+            [bike, riderName, phone, bookingDate, durationHours, amount]
         );
         if (!inserted || inserted.id === undefined) {
             return res.status(500).json({ error: "Failed to create booking" });
         }
 
-        // Changing the bicycle state to "booked" for the day it is booked
-        if (bookingDate === today) {
-            const note = `Booked by ${riderName} for ${formatBookingDuration(durationHours)}`;
-            await db.run('UPDATE bikes SET status = \'booked\', note = ? WHERE "number" = ?', [note, bike]);
-        }
-
         const bookingRow = await db.get('SELECT * FROM bookings WHERE "id" = ?', [inserted.id]);
-        res.status(201).json(mapBookingRow(bookingRow));
+        res.status(201).json({ ...mapBookingRow(bookingRow), payment_required: true });
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
 });
 
-// Cancel a booking (restores the bicycle state if it was booked for today)
+// Initiate a Paystack M-Pesa Charge for a pending booking
+app.post("/api/bookings/:id/charge", async (req, res) => {
+    try {
+        if (!(await getPaystackSecretKey())) {
+            return res.status(503).json({ error: "Paystack is not configured" });
+        }
+
+        const id = parseInt(req.params.id, 10);
+        if (!Number.isFinite(id)) return res.status(400).json({ error: "Invalid booking id" });
+        const row = await db.get('SELECT * FROM bookings WHERE "id" = ?', [id]);
+        if (!row) return res.status(404).json({ error: "Booking not found" });
+        if (row.status !== 'pending_payment') {
+            return res.status(400).json({ error: row.status === 'booked' ? "This booking is already paid" : "This booking is no longer active" });
+        }
+
+        const booking = mapBookingRow(row);
+        const mobilePhone = normalizePhoneForMpesa(booking.phone);
+        if (!mobilePhone) return res.status(400).json({ error: "Phone number is required for M-Pesa payment" });
+        if (booking.booking_date === localDateString()) {
+            const activeRide = await db.get(
+                'SELECT "id" FROM rides WHERE status = \'active\' AND LOWER(TRIM("bike")) IN (?, ?) LIMIT 1',
+                [booking.bike, normalizeBikeNumber(booking.bike)]
+            );
+            if (activeRide) {
+                return res.status(400).json({ error: "This bicycle is currently in use. Ask the admin to cancel your booking before paying." });
+            }
+        }
+
+        // Reuse a fresh pending payment if the user retries the same charge
+        const existingPayment = await db.get(
+            'SELECT reference, amount, status, created_at FROM payments WHERE booking_id = ? AND status = \'pending\' ORDER BY "created_at" DESC LIMIT 1',
+            [id]
+        );
+        const recentlyCreated = existingPayment &&
+            Date.now() - parseDatabaseTimestamp(existingPayment.created_at).getTime() < 2 * 60 * 1000;
+        if (recentlyCreated) {
+            return res.json({
+                reference: existingPayment.reference,
+                amount: Number(existingPayment.amount),
+                currency: 'KES',
+                provider: (process.env.PAYSTACK_MOBILE_MONEY_PROVIDER || 'mpesa').trim().toLowerCase(),
+                phone: mobilePhone,
+                booking_id: id,
+                reused: true
+            });
+        }
+
+        const reference = generateReference('BOOK', id);
+        await db.run(
+            'INSERT INTO payments (reference, "ride_id", booking_id, amount, currency, status, method) VALUES (?, 0, ?, ?, \'KES\', \'pending\', \'paystack\')',
+            [reference, id, booking.amount]
+        );
+
+        const chargePayload = createBookingChargePayload(booking, reference, req);
+        try {
+            const charge = await paystackRequest('charge', {
+                method: 'POST',
+                body: JSON.stringify(chargePayload)
+            });
+            const authorizationUrl = charge.authorization_url ||
+                (charge.access_code ? `https://checkout.paystack.com/${charge.access_code}` : null);
+            return res.json({
+                reference,
+                authorization_url: authorizationUrl,
+                amount: booking.amount,
+                currency: 'KES',
+                email: chargePayload.email,
+                provider: chargePayload.mobile_money.provider,
+                phone: mobilePhone,
+                booking_id: id
+            });
+        } catch (paystackError) {
+            await db.run("UPDATE payments SET status = 'failed' WHERE reference = ?", [reference]);
+            return res.status(502).json({
+                error: `Paystack Charge failed: ${paystackError.message}`,
+                reference
+            });
+        }
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Cancel a booking (admin only; restores the bicycle state if it was booked for today)
 app.delete("/api/bookings/:id", async (req, res) => {
     try {
+        if (!await requireAdmin(req, res)) return;
         const id = parseInt(req.params.id, 10);
         if (!Number.isFinite(id)) return res.status(400).json({ error: "Invalid booking id" });
 
-        const booking = await db.get('SELECT * FROM bookings WHERE "id" = ? AND status = \'booked\'', [id]);
+        const booking = await db.get('SELECT * FROM bookings WHERE "id" = ? AND status IN (\'booked\', \'pending_payment\')', [id]);
         if (!booking) return res.status(404).json({ error: "Booking not found" });
 
         await db.run('UPDATE bookings SET status = \'cancelled\' WHERE "id" = ?', [id]);
+        await db.run("UPDATE payments SET status = 'cancelled' WHERE booking_id = ? AND status = 'pending'", [id]);
 
         if (booking.booking_date === localDateString()) {
             const other = await db.get(
@@ -1094,16 +1392,6 @@ db.initDatabase().then(() => {
             return true; // Accept all connections
         }
     });
-
-    // Get AUTH_PIN from database
-    async function getAuthPin() {
-        try {
-            const row = await db.get('SELECT "value" FROM settings WHERE "key" = \'auth_pin\'');
-            return row ? String(row.value) : '9198';
-        } catch (error) {
-            return '9198';
-        }
-    }
 
     let pcConnection = null;
     const phoneConnections = new Set();

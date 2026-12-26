@@ -154,7 +154,8 @@ async function initPostgres() {
         );
         CREATE TABLE IF NOT EXISTS payments (
             reference TEXT PRIMARY KEY,
-            ride_id INTEGER NOT NULL,
+            ride_id INTEGER NOT NULL DEFAULT 0,
+            booking_id INTEGER,
             amount DOUBLE PRECISION NOT NULL,
             currency TEXT DEFAULT 'KES',
             status TEXT DEFAULT 'pending',
@@ -162,6 +163,7 @@ async function initPostgres() {
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             paid_at TIMESTAMP
         );
+        ALTER TABLE payments ADD COLUMN IF NOT EXISTS booking_id INTEGER;
         CREATE TABLE IF NOT EXISTS bookings (
             id SERIAL PRIMARY KEY,
             bike TEXT NOT NULL,
@@ -170,8 +172,15 @@ async function initPostgres() {
             booking_date TEXT NOT NULL,
             duration_hours DOUBLE PRECISION NOT NULL,
             status TEXT DEFAULT 'booked',
+            amount DOUBLE PRECISION DEFAULT 0,
+            payment_reference TEXT,
+            ticket_code TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
+        ALTER TABLE bookings
+            ADD COLUMN IF NOT EXISTS amount DOUBLE PRECISION DEFAULT 0,
+            ADD COLUMN IF NOT EXISTS payment_reference TEXT,
+            ADD COLUMN IF NOT EXISTS ticket_code TEXT;
         CREATE INDEX IF NOT EXISTS idx_bookings_bike_date ON bookings (bike, booking_date);
         INSERT INTO settings ("key", "value") VALUES ('rate_per_hour', '50'), ('auth_pin', '9198')
             ON CONFLICT ("key") DO NOTHING;
@@ -254,7 +263,8 @@ async function initSqlite() {
     sqliteDb.run(`
         CREATE TABLE IF NOT EXISTS payments (
             reference TEXT PRIMARY KEY,
-            ride_id INTEGER NOT NULL,
+            ride_id INTEGER NOT NULL DEFAULT 0,
+            booking_id INTEGER,
             amount REAL NOT NULL,
             currency TEXT DEFAULT 'KES',
             status TEXT DEFAULT 'pending',
@@ -272,9 +282,24 @@ async function initSqlite() {
             booking_date TEXT NOT NULL,
             duration_hours REAL NOT NULL,
             status TEXT DEFAULT 'booked',
+            amount REAL DEFAULT 0,
+            payment_reference TEXT,
+            ticket_code TEXT,
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )
     `);
+    try {
+        const paymentsInfo = sqliteDb.exec("PRAGMA table_info(payments)");
+        const paymentCols = (paymentsInfo[0]?.values || []).map(col => col[1]);
+        if (!paymentCols.includes('booking_id')) sqliteDb.run('ALTER TABLE payments ADD COLUMN booking_id INTEGER');
+        const bookingsInfo = sqliteDb.exec("PRAGMA table_info(bookings)");
+        const bookingCols = (bookingsInfo[0]?.values || []).map(col => col[1]);
+        for (const [col, def] of [['amount', 'REAL DEFAULT 0'], ['payment_reference', 'TEXT'], ['ticket_code', 'TEXT']]) {
+            if (!bookingCols.includes(col)) sqliteDb.run(`ALTER TABLE bookings ADD COLUMN "${col}" ${def}`);
+        }
+    } catch (err) {
+        console.error('Booking migration error:', err);
+    }
     sqliteDb.run('CREATE INDEX IF NOT EXISTS idx_bookings_bike_date ON bookings (bike, booking_date)');
 
     sqliteDb.run("INSERT OR IGNORE INTO settings (\"key\", \"value\") VALUES ('rate_per_hour', '50')");

@@ -23,55 +23,26 @@
         header {
             background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 55%, #0ea5e9 100%);
             color: white;
-            padding: 20px 24px;
+            padding: 22px 24px;
             box-shadow: 0 4px 20px rgba(30, 58, 138, 0.25);
         }
-        .header-inner {
-            max-width: 980px;
-            margin: 0 auto;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 16px;
-        }
-        header h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
-        header p { margin: 4px 0 0; font-size: 13px; opacity: 0.85; }
-        .header-link {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            color: white;
-            text-decoration: none;
-            background: rgba(255,255,255,0.15);
-            border: none;
-            padding: 10px 16px;
-            border-radius: 10px;
-            font-size: 14px;
-            font-weight: 600;
-            transition: background 0.2s;
-            white-space: nowrap;
-        }
-        .header-link:hover { background: rgba(255,255,255,0.25); }
-        .header-link svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-        .container { max-width: 980px; margin: 28px auto 60px; padding: 0 18px; }
+        .header-inner { max-width: 900px; margin: 0 auto; }
+        header h1 { margin: 0; font-size: 23px; letter-spacing: -0.02em; display: flex; align-items: center; gap: 10px; }
+        header h1 svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+        header p { margin: 5px 0 0; font-size: 13.5px; opacity: 0.88; }
+        .container { max-width: 900px; margin: 26px auto 60px; padding: 0 18px; }
         .card {
             background: white;
             border-radius: 18px;
             box-shadow: 0 6px 24px rgba(15, 23, 42, 0.07);
             border: 1px solid var(--border);
             padding: 28px;
-            margin-bottom: 22px;
+            margin-bottom: 20px;
         }
-        .card h2 {
-            margin: 0 0 6px;
-            font-size: 20px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
+        .card h2 { margin: 0 0 6px; font-size: 20px; display: flex; align-items: center; gap: 10px; }
         .card h2 svg { width: 22px; height: 22px; color: var(--primary); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
         .card-subtitle { margin: 0 0 22px; color: var(--muted); font-size: 14px; }
-        .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-bottom: 20px; }
+        .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-bottom: 18px; }
         .field label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 7px; color: #334155; }
         .field input {
             width: 100%;
@@ -84,6 +55,7 @@
             font-family: inherit;
         }
         .field input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15); background: white; }
+        .field-hint { font-size: 11.5px; color: var(--muted); margin-top: 6px; }
         .duration-presets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
         .preset-btn {
             border: 1.5px solid #cbd5e1;
@@ -100,12 +72,7 @@
         .bike-section-label { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0 12px; }
         .bike-section-label strong { font-size: 14px; color: #334155; }
         .bike-section-label span { font-size: 12px; color: var(--muted); }
-        .bike-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
-            gap: 10px;
-            margin-bottom: 10px;
-        }
+        .bike-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; margin-bottom: 10px; }
         .bike-item {
             aspect-ratio: 1;
             display: flex;
@@ -134,13 +101,28 @@
         .bike-item.sold::before { content: '💰'; }
         .bike-item.unavailable::before { content: '❌'; }
         .bike-item small { font-size: 10px; font-weight: 600; opacity: 0.85; text-transform: capitalize; }
-        .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); margin-bottom: 22px; }
+        .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); margin-bottom: 20px; }
         .legend span { display: inline-flex; align-items: center; gap: 6px; }
         .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
         .dot.available { background: #93c5fd; } .dot.booked { background: #fcd34d; } .dot.busy { background: #86efac; } .dot.other { background: #cbd5e1; }
+        .amount-box {
+            background: #eff6ff;
+            border: 1.5px solid #bfdbfe;
+            border-radius: 12px;
+            padding: 14px 18px;
+            margin-bottom: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .amount-box .amount-label { font-size: 13px; color: #1e40af; font-weight: 600; }
+        .amount-box .amount-value { font-size: 24px; font-weight: 800; color: #1d4ed8; }
+        .amount-box .amount-sub { font-size: 12px; color: #3b82f6; width: 100%; margin-top: -6px; }
         .submit-btn {
             width: 100%;
-            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
             color: white;
             border: none;
             border-radius: 12px;
@@ -152,21 +134,18 @@
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 8px;
+            gap: 9px;
         }
-        .submit-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(37, 99, 235, 0.35); }
-        .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; box-shadow: none; }
+        .submit-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(22, 163, 74, 0.35); }
+        .submit-btn:disabled { opacity: 0.65; cursor: not-allowed; transform: none; box-shadow: none; }
         .submit-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
         .error-box { display: none; background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; padding: 12px 14px; border-radius: 10px; font-size: 14px; margin-bottom: 16px; }
-        .bookings-table-wrap { overflow-x: auto; }
-        table { width: 100%; border-collapse: collapse; font-size: 14px; }
-        th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--border); }
-        th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); background: #f8fafc; }
-        .status-pill { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #fef3c7; color: #b45309; }
-        .empty-state { text-align: center; color: var(--muted); padding: 28px 10px; font-size: 14px; }
-        .cancel-btn { background: none; border: none; color: #dc2626; font-weight: 600; cursor: pointer; font-size: 13px; padding: 4px 8px; border-radius: 6px; }
-        .cancel-btn:hover { background: #fee2e2; }
-        /* Success modal */
+        .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+        .step { background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+        .step-num { width: 28px; height: 28px; border-radius: 50%; background: #dbeafe; color: var(--primary-dark); font-weight: 800; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 8px; }
+        .step strong { display: block; font-size: 14px; margin-bottom: 4px; }
+        .step p { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+        /* Modals */
         .modal-overlay {
             display: none;
             position: fixed;
@@ -182,12 +161,27 @@
         .modal-card {
             background: white;
             border-radius: 20px;
-            max-width: 430px;
+            max-width: 440px;
             width: 100%;
-            padding: 32px 28px;
+            padding: 30px 26px;
             text-align: center;
             box-shadow: 0 24px 70px rgba(15, 23, 42, 0.35);
+            max-height: 92vh;
+            overflow-y: auto;
         }
+        .payment-spinner {
+            width: 56px;
+            height: 56px;
+            border: 5px solid #dbeafe;
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 0.9s linear infinite;
+            margin: 0 auto 18px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .modal-card h3 { margin: 0 0 8px; font-size: 21px; }
+        .modal-card p { margin: 0 0 16px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+        .ref-box { background: #f1f5f9; border: 1px dashed #cbd5e1; border-radius: 10px; padding: 10px 12px; font-size: 12.5px; color: #475569; margin-bottom: 18px; word-break: break-all; }
         .success-tick {
             width: 78px;
             height: 78px;
@@ -198,36 +192,34 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            margin: 0 auto 18px;
+            margin: 0 auto 16px;
         }
         .success-tick svg { width: 40px; height: 40px; fill: none; stroke: currentColor; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
-        .modal-card h3 { margin: 0 0 8px; font-size: 22px; }
-        .modal-card p { margin: 0 0 20px; color: var(--muted); font-size: 14px; }
-        .summary { text-align: left; background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 22px; }
-        .summary-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 14px; }
+        .summary { text-align: left; background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; }
+        .summary-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 13.5px; border-bottom: 1px solid #e2e8f0; }
+        .summary-row:last-child { border-bottom: none; }
         .summary-row span:first-child { color: var(--muted); }
-        .summary-row strong { color: var(--text); }
-        .modal-actions { display: flex; gap: 10px; }
-        .modal-actions button, .modal-actions a { flex: 1; text-align: center; text-decoration: none; padding: 12px; border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer; }
+        .summary-row strong { color: var(--text); text-align: right; word-break: break-word; }
+        .qr-preview { display: inline-block; background: white; border: 1px solid var(--border); border-radius: 10px; padding: 8px; margin-bottom: 16px; }
+        .qr-preview img { width: 110px; height: 110px; display: block; }
+        .modal-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+        .modal-actions button { flex: 1; min-width: 130px; text-align: center; padding: 12px; border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer; }
         .btn-secondary { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
         .btn-primary { background: var(--primary); color: white; border: none; }
+        .btn-primary:hover { background: var(--primary-dark); }
         @media (max-width: 600px) {
             .card { padding: 20px; }
-            .header-inner { flex-direction: column; align-items: flex-start; }
         }
     </style>
 </head>
 <body>
 <header>
     <div class="header-inner">
-        <div>
-            <h1>BICYCLE BOOKING</h1>
-            <p>Reserve a bicycle for a specific day and duration</p>
-        </div>
-        <a class="header-link" href="/">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
-            Back to Dashboard
-        </a>
+        <h1>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M15 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm-3 11.5V14l-3-3 4-3 2 3h2"/></svg>
+            BICYCLE BOOKING
+        </h1>
+        <p>Reserve a bicycle for your chosen day and pay securely with M-Pesa</p>
     </div>
 </header>
 
@@ -237,19 +229,20 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
             Book a Bicycle
         </h2>
-        <p class="card-subtitle">Choose a date, duration and an available bicycle. Booked bicycles immediately show as <strong>Booked</strong> for that day.</p>
+        <p class="card-subtitle">Choose a date, duration and an available bicycle. After M-Pesa payment you will receive a downloadable ticket to present for your ride.</p>
 
         <div class="error-box" id="errorBox"></div>
 
         <form id="bookingForm">
             <div class="form-row">
                 <div class="field">
-                    <label for="riderName">Rider Name *</label>
+                    <label for="riderName">Your Full Name *</label>
                     <input type="text" id="riderName" required placeholder="e.g. John Doe" autocomplete="name">
                 </div>
                 <div class="field">
-                    <label for="riderPhone">Phone Number (optional)</label>
-                    <input type="tel" id="riderPhone" placeholder="e.g. 0712345678">
+                    <label for="riderPhone">Phone Number (M-Pesa) *</label>
+                    <input type="tel" id="riderPhone" required placeholder="e.g. 0712345678" autocomplete="tel">
+                    <div class="field-hint">Required — the M-Pesa payment prompt will be sent to this number.</div>
                 </div>
             </div>
 
@@ -271,12 +264,18 @@
                 </div>
             </div>
 
+            <div class="amount-box">
+                <span class="amount-label">Amount to pay via M-Pesa</span>
+                <span class="amount-value" id="amountValue">Ksh 150</span>
+                <span class="amount-sub" id="amountSub">Ksh 50 per hour × 3hrs</span>
+            </div>
+
             <div class="bike-section-label">
                 <strong>Select Bicycle *</strong>
                 <span id="selectedBikeText">No bicycle selected</span>
             </div>
             <div class="bike-grid" id="bikeGrid">
-                <div class="empty-state">Loading bicycles...</div>
+                <div style="grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 28px 10px; font-size: 14px;">Loading bicycles...</div>
             </div>
             <div class="legend">
                 <span><i class="dot available"></i> Available</span>
@@ -286,42 +285,52 @@
             </div>
 
             <button type="submit" class="submit-btn" id="submitBtn">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-                Confirm Booking
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg>
+                Pay with M-Pesa &amp; Confirm Booking
             </button>
         </form>
     </div>
 
     <div class="card">
         <h2>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
-            Bookings for <span id="bookingsDateLabel">Today</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+            How booking works
         </h2>
-        <p class="card-subtitle">Bicycles reserved on the selected date</p>
-        <div class="bookings-table-wrap">
-            <table>
-                <thead>
-                    <tr><th>Bike No.</th><th>Rider Name</th><th>Date</th><th>Duration</th><th>Status</th><th></th></tr>
-                </thead>
-                <tbody id="bookingsBody">
-                    <tr><td colspan="6" class="empty-state">No bookings yet</td></tr>
-                </tbody>
-            </table>
+        <div class="steps">
+            <div class="step"><span class="step-num">1</span><strong>Pick your ride</strong><p>Choose your date, duration and an available bicycle from the grid.</p></div>
+            <div class="step"><span class="step-num">2</span><strong>Pay via M-Pesa</strong><p>Enter your M-Pesa PIN when the payment prompt arrives on your phone.</p></div>
+            <div class="step"><span class="step-num">3</span><strong>Download your ticket</strong><p>Save your ticket and show it at the counter when you come for your ride.</p></div>
         </div>
     </div>
 </div>
 
-<div class="modal-overlay" id="successOverlay">
-    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Booking successful">
+<!-- Waiting for M-Pesa payment verification -->
+<div class="modal-overlay" id="waitingOverlay">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Waiting for M-Pesa payment">
+        <div class="payment-spinner"></div>
+        <h3>Waiting for M-Pesa Payment</h3>
+        <p id="waitingMessage">An M-Pesa prompt has been sent to your phone. Enter your M-Pesa PIN to complete the payment.</p>
+        <div class="ref-box" id="waitingRef"></div>
+        <p style="font-size:12px; color:#94a3b8;">Your ticket will appear automatically once payment is confirmed.</p>
+        <div class="modal-actions">
+            <button type="button" class="btn-secondary" id="cancelWaitingBtn">Cancel Payment</button>
+        </div>
+    </div>
+</div>
+
+<!-- Booking confirmed + downloadable ticket -->
+<div class="modal-overlay" id="ticketOverlay">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Booking confirmed">
         <div class="success-tick">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
         </div>
         <h3>Booking Confirmed!</h3>
-        <p id="successSubtitle">The bicycle is now marked as booked.</p>
-        <div class="summary" id="successSummary"></div>
+        <p>Your M-Pesa payment was successful. Download your ticket and present it at the counter to have your ride.</p>
+        <div class="qr-preview" id="ticketQrWrap"><img id="ticketQrImg" alt="Ticket QR code"></div>
+        <div class="summary" id="ticketSummary"></div>
         <div class="modal-actions">
             <button type="button" class="btn-secondary" id="bookAnotherBtn">Book Another</button>
-            <a href="/" class="btn-primary">Dashboard</a>
+            <button type="button" class="btn-primary" id="downloadTicketBtn">Download Ticket</button>
         </div>
     </div>
 </div>
@@ -332,8 +341,16 @@
     const durationInput = document.getElementById('durationHours');
     const errorBox = document.getElementById('errorBox');
     const submitBtn = document.getElementById('submitBtn');
+    const waitingOverlay = document.getElementById('waitingOverlay');
+    const ticketOverlay = document.getElementById('ticketOverlay');
+
+    let RATE_PER_HOUR = 50;
     let selectedBike = null;
     let activeRides = new Set();
+    let pendingBookingId = null;
+    let userCancelled = false;
+    let paystackWake = null;
+    let currentTicket = null;
 
     function localDateString(date = new Date()) {
         const y = date.getFullYear();
@@ -357,24 +374,44 @@
         return [hourText, minText].filter(Boolean).join(' ') || '0min';
     }
 
+    function formatMoney(amount) {
+        const n = Number(amount);
+        return 'Ksh ' + (Number.isFinite(n) ? Math.round(n).toLocaleString('en-KE') : '0');
+    }
+
     function showError(message) {
-        errorBox.textContent = message;
+        errorBox.textContent = message || '';
         errorBox.style.display = message ? 'block' : 'none';
+    }
+
+    function updateAmount() {
+        const hours = Number(durationInput.value) || 0;
+        const amount = Math.round(hours * RATE_PER_HOUR);
+        document.getElementById('amountValue').textContent = formatMoney(amount);
+        document.getElementById('amountSub').textContent = `${formatMoney(RATE_PER_HOUR)} per hour × ${formatDuration(hours)}`;
+    }
+
+    async function loadSettings() {
+        try {
+            const settings = await fetch('/api/settings').then(r => r.json());
+            RATE_PER_HOUR = Number(settings.rate_per_hour) > 0 ? Number(settings.rate_per_hour) : 50;
+            updateAmount();
+        } catch (e) {
+            // keep default rate
+        }
     }
 
     async function loadData() {
         const date = dateInput.value || localDateString();
-        document.getElementById('bookingsDateLabel').textContent = date === localDateString() ? 'Today' : date;
         showError('');
         try {
-            const [bikes, rides, bookings] = await Promise.all([
+            const [bikes, rides] = await Promise.all([
                 fetch(`/api/bikes?date=${encodeURIComponent(date)}`).then(r => r.json()),
-                fetch('/api/rides').then(r => r.json()),
-                fetch(`/api/bookings?date=${encodeURIComponent(date)}`).then(r => r.json())
+                fetch('/api/rides').then(r => r.json())
             ]);
-            activeRides = new Set(rides.filter(r => r.status === 'active').map(r => String(r.bike).replace(/\D/g, '').padStart(3, '0')));
-            renderBikes(bikes);
-            renderBookings(bookings);
+            activeRides = new Set(rides.filter(r => r.status === 'active')
+                .map(r => String(r.bike).replace(/\D/g, '').padStart(3, '0')));
+            renderBikes(Array.isArray(bikes) ? bikes : []);
         } catch (err) {
             showError('Failed to load bicycles: ' + err.message);
         }
@@ -385,18 +422,17 @@
             selectedBike = null;
         }
         bikeGrid.innerHTML = bikes.map(bike => {
-            const status = bike.status === 'available' && activeRides.has(String(bike.number).replace(/\D/g, '').padStart(3, '0'))
-                ? 'busy' : bike.status;
+            const status = bike.reserved ? 'booked'
+                : bike.status === 'available' && activeRides.has(String(bike.number).replace(/\D/g, '').padStart(3, '0'))
+                    ? 'busy' : bike.status;
             const isSelected = selectedBike === bike.number;
             const label = status === 'booked' ? 'Booked' : status === 'busy' ? 'In Use' : status === 'available' ? (isSelected ? 'Selected' : '') : status;
-            const title = bike.booking
-                ? `Bike ${parseInt(bike.number)} - ${escapeHtml(bike.booking.duration_label)} by ${escapeHtml(bike.booking.rider_name)}`
-                : `Bike ${parseInt(bike.number)} - ${status}`;
-            return `<div class="bike-item ${status}${isSelected ? ' selected' : ''}" data-bike="${escapeHtml(bike.number)}" title="${title}">
+            const title = `Bicycle ${parseInt(bike.number, 10)} - ${status === 'available' ? 'Available' : label}`;
+            return `<div class="bike-item ${escapeHtml(status)}${isSelected ? ' selected' : ''}" data-bike="${escapeHtml(bike.number)}" title="${escapeHtml(title)}">
                 <span>${escapeHtml(String(parseInt(bike.number, 10)))}</span>
                 ${label ? `<small>${escapeHtml(label)}</small>` : ''}
             </div>`;
-        }).join('');
+        }).join('') || '<div style="grid-column:1/-1;text-align:center;color:var(--muted);padding:24px;">No bicycles available</div>';
 
         document.getElementById('selectedBikeText').textContent = selectedBike
             ? `Bicycle ${parseInt(selectedBike, 10)} selected` : 'No bicycle selected';
@@ -404,43 +440,17 @@
         bikeGrid.querySelectorAll('.bike-item.available').forEach(item => {
             item.addEventListener('click', () => {
                 selectedBike = item.dataset.bike;
-                bikeGrid.querySelectorAll('.bike-item').forEach(el => el.classList.remove('selected'));
+                bikeGrid.querySelectorAll('.bike-item').forEach(el => {
+                    el.classList.remove('selected');
+                    const small = el.querySelector('small');
+                    if (small) small.remove();
+                });
                 item.classList.add('selected');
-                item.querySelector('small').textContent = 'Selected';
+                const small = document.createElement('small');
+                small.textContent = 'Selected';
+                item.appendChild(small);
                 document.getElementById('selectedBikeText').textContent = `Bicycle ${parseInt(selectedBike, 10)} selected`;
                 showError('');
-            });
-        });
-    }
-
-    function renderBookings(bookings) {
-        const tbody = document.getElementById('bookingsBody');
-        if (!bookings.length) {
-            tbody.innerHTML = '<tr><td colspan="6" class="empty-state">No bookings for this date</td></tr>';
-            return;
-        }
-        tbody.innerHTML = bookings.map(b => `
-            <tr>
-                <td><strong>${escapeHtml(String(parseInt(b.bike, 10)).padStart(3, '0'))}</strong></td>
-                <td>${escapeHtml(b.rider_name)}</td>
-                <td>${escapeHtml(b.booking_date)}</td>
-                <td>${escapeHtml(b.duration_label)}</td>
-                <td><span class="status-pill">Booked</span></td>
-                <td><button type="button" class="cancel-btn" data-id="${b.id}">Cancel</button></td>
-            </tr>
-        `).join('');
-
-        tbody.querySelectorAll('.cancel-btn').forEach(btn => {
-            btn.addEventListener('click', async () => {
-                if (!confirm('Cancel this booking and release the bicycle?')) return;
-                try {
-                    const res = await fetch(`/api/bookings/${btn.dataset.id}`, { method: 'DELETE' });
-                    const data = await res.json();
-                    if (!res.ok) throw new Error(data.error || 'Failed to cancel booking');
-                    await loadData();
-                } catch (err) {
-                    showError(err.message);
-                }
             });
         });
     }
@@ -455,69 +465,301 @@
         durationInput.value = btn.dataset.hours;
         document.querySelectorAll('.preset-btn').forEach(p => p.classList.remove('active'));
         btn.classList.add('active');
+        updateAmount();
     });
     durationInput.addEventListener('input', () => {
         document.querySelectorAll('.preset-btn').forEach(p =>
             p.classList.toggle('active', Number(p.dataset.hours) === Number(durationInput.value))
         );
+        updateAmount();
     });
 
-    document.getElementById('bookingForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        showError('');
-        if (!selectedBike) {
-            showError('Please select an available bicycle.');
-            return;
-        }
-        submitBtn.disabled = true;
-        submitBtn.textContent = 'Saving booking...';
-        try {
-            const res = await fetch('/api/bookings', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    rider_name: document.getElementById('riderName').value.trim(),
-                    phone: document.getElementById('riderPhone').value.trim(),
-                    booking_date: dateInput.value,
-                    duration_hours: Number(durationInput.value),
-                    bike: selectedBike
-                })
-            });
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.error || 'Failed to create booking');
+    function setSubmitting(busy, text) {
+        submitBtn.disabled = busy;
+        submitBtn.innerHTML = busy
+            ? `<span class="payment-spinner" style="width:18px;height:18px;border-width:2px;margin:0"></span> ${escapeHtml(text)}`
+            : '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg> Pay with M-Pesa &amp; Confirm Booking';
+    }
 
-            document.getElementById('successSubtitle').textContent =
-                data.booking_date === localDateString()
-                    ? 'The bicycle is now marked as Booked on the dashboard.'
-                    : `The bicycle is booked for ${data.booking_date}.`;
-            document.getElementById('successSummary').innerHTML = `
-                <div class="summary-row"><span>Bicycle</span><strong>${escapeHtml(String(parseInt(data.bike, 10)).padStart(3, '0'))}</strong></div>
-                <div class="summary-row"><span>Rider</span><strong>${escapeHtml(data.rider_name)}</strong></div>
-                <div class="summary-row"><span>Date</span><strong>${escapeHtml(data.booking_date)}</strong></div>
-                <div class="summary-row"><span>Duration</span><strong>${escapeHtml(formatDuration(data.duration_hours))}</strong></div>
-            `;
-            document.getElementById('successOverlay').classList.add('active');
-            await loadData();
-        } catch (err) {
-            showError(err.message);
-        } finally {
-            submitBtn.disabled = false;
-            submitBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg> Confirm Booking';
+    async function verifyPayment(reference) {
+        const res = await fetch(`/api/payments/verify/${encodeURIComponent(reference)}`);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Failed to verify payment');
+        return data;
+    }
+
+    function wakePolling() {
+        if (paystackWake) { const fn = paystackWake; paystackWake = null; fn(); }
+    }
+
+    window.addEventListener('message', (event) => {
+        if (event.data && event.data.type === 'PAYSTACK_CALLBACK') wakePolling();
+    });
+
+    function showWaiting(reference, amount, phone) {
+        document.getElementById('waitingMessage').innerHTML =
+            `An M-Pesa prompt has been sent to <strong>${escapeHtml(phone)}</strong>.<br>Enter your M-Pesa PIN to pay <strong>${escapeHtml(formatMoney(amount))}</strong>.`;
+        document.getElementById('waitingRef').textContent = `Payment Reference: ${reference}`;
+        waitingOverlay.classList.add('active');
+    }
+
+    function closeWaiting() {
+        waitingOverlay.classList.remove('active');
+        wakePolling();
+    }
+
+    document.getElementById('cancelWaitingBtn').addEventListener('click', () => {
+        userCancelled = true;
+        wakePolling();
+    });
+
+    async function pollForPayment(reference, amount, phone) {
+        userCancelled = false;
+        const deadline = Date.now() + 5 * 60 * 1000;
+        while (Date.now() < deadline && !userCancelled) {
+            try {
+                const result = await verifyPayment(reference);
+                if (result.status === 'success') {
+                    closeWaiting();
+                    return result;
+                }
+                if (result.status === 'failed' || result.status === 'abandoned') {
+                    closeWaiting();
+                    throw new Error(result.message || 'M-Pesa payment was not completed. Please try again.');
+                }
+            } catch (err) {
+                if (err.message.includes('M-Pesa payment was not completed')) throw err;
+                // transient verification errors while Paystack processes — keep polling
+            }
+            await new Promise(resolve => {
+                let done = false;
+                const finish = () => {
+                    if (done) return;
+                    done = true;
+                    clearInterval(watch);
+                    clearTimeout(timer);
+                    if (paystackWake === finish) paystackWake = null;
+                    resolve();
+                };
+                paystackWake = finish;
+                const watch = setInterval(() => { if (userCancelled) finish(); }, 200);
+                const timer = setTimeout(finish, 3000);
+            });
         }
+
+        // Final check in case the user paid just before cancelling
+        try {
+            const finalResult = await verifyPayment(reference);
+            closeWaiting();
+            if (finalResult.status === 'success') return finalResult;
+        } catch (e) { /* ignore */ }
+        closeWaiting();
+        throw new Error('Payment was not completed. You can retry to pay with M-Pesa.');
+    }
+
+    async function showTicketModal(data) {
+        const ticket = data.ticket || data.booking || {};
+        const code = ticket.ticket_code || 'N/A';
+        const mpesaCode = ticket.payment_reference || data.receipt_number || data.mpesa_code || data.reference || 'N/A';
+        const amount = Number(data.amount || ticket.amount) || 0;
+
+        document.getElementById('ticketSummary').innerHTML = `
+            <div class="summary-row"><span>Ticket Code</span><strong>${escapeHtml(code)}</strong></div>
+            <div class="summary-row"><span>Bicycle No.</span><strong>${escapeHtml(String(parseInt(ticket.bike, 10)).padStart(3, '0'))}</strong></div>
+            <div class="summary-row"><span>Rider</span><strong>${escapeHtml(ticket.rider_name || document.getElementById('riderName').value.trim())}</strong></div>
+            <div class="summary-row"><span>Phone</span><strong>${escapeHtml(ticket.phone || document.getElementById('riderPhone').value.trim())}</strong></div>
+            <div class="summary-row"><span>Date</span><strong>${escapeHtml(ticket.booking_date || dateInput.value)}</strong></div>
+            <div class="summary-row"><span>Duration</span><strong>${escapeHtml(formatDuration(ticket.duration_hours || durationInput.value))}</strong></div>
+            <div class="summary-row"><span>Amount Paid</span><strong>${escapeHtml(formatMoney(amount))}</strong></div>
+            <div class="summary-row"><span>M-Pesa Code</span><strong>${escapeHtml(mpesaCode)}</strong></div>
+        `;
+
+        const qrWrap = document.getElementById('ticketQrWrap');
+        const qrImg = document.getElementById('ticketQrImg');
+        if (ticket.qr_data_url) {
+            qrImg.src = ticket.qr_data_url;
+            qrWrap.style.display = 'inline-block';
+        } else {
+            qrWrap.style.display = 'none';
+        }
+        currentTicket = {
+            code,
+            bike: ticket.bike || '',
+            rider_name: ticket.rider_name || document.getElementById('riderName').value.trim(),
+            phone: ticket.phone || document.getElementById('riderPhone').value.trim(),
+            booking_date: ticket.booking_date || dateInput.value,
+            duration_hours: ticket.duration_hours || Number(durationInput.value),
+            amount,
+            mpesa_code: mpesaCode,
+            qr_data_url: ticket.qr_data_url || null
+        };
+
+        ticketOverlay.classList.add('active');
+        pendingBookingId = null;
+        selectedBike = null;
+        await loadData();
+    }
+
+    function loadImage(src) {
+        return new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = reject;
+            img.src = src;
+        });
+    }
+
+    async function downloadTicket(ticket) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 900;
+        canvas.height = 540;
+        const ctx = canvas.getContext('2d');
+
+        const bg = ctx.createLinearGradient(0, 0, 900, 130);
+        bg.addColorStop(0, '#1e3a8a');
+        bg.addColorStop(0.55, '#2563eb');
+        bg.addColorStop(1, '#0ea5e9');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 900, 130);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 34px Segoe UI, Arial, sans-serif';
+        ctx.fillText('BICYCLE RIDE TICKET', 40, 62);
+        ctx.font = '16px Segoe UI, Arial, sans-serif';
+        ctx.fillStyle = '#dbeafe';
+        ctx.fillText('Paid via M-Pesa (Paystack)  •  Present this ticket at the counter', 40, 96);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 16px Segoe UI, Arial, sans-serif';
+        ctx.fillText('TICKET CODE', 40, 178);
+        ctx.fillStyle = '#1d4ed8';
+        ctx.font = 'bold 24px Consolas, monospace';
+        ctx.fillText(ticket.code || 'N/A', 40, 208);
+
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(40, 232);
+        ctx.lineTo(860, 232);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const rows = [
+            ['Bicycle No.', String(parseInt(ticket.bike, 10)).padStart(3, '0')],
+            ['Rider Name', ticket.rider_name || ''],
+            ['Phone', ticket.phone || ''],
+            ['Booking Date', ticket.booking_date || ''],
+            ['Duration', formatDuration(ticket.duration_hours)],
+            ['Amount Paid', formatMoney(ticket.amount)],
+            ['M-Pesa Code', ticket.mpesa_code || 'N/A']
+        ];
+        let y = 274;
+        rows.forEach(([label, value]) => {
+            ctx.fillStyle = '#64748b';
+            ctx.font = '16px Segoe UI, Arial, sans-serif';
+            ctx.fillText(label, 40, y);
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 17px Segoe UI, Arial, sans-serif';
+            ctx.fillText(String(value).slice(0, 32), 210, y);
+            y += 38;
+        });
+
+        if (ticket.qr_data_url) {
+            try {
+                const qr = await loadImage(ticket.qr_data_url);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(690, 252, 170, 170);
+                ctx.drawImage(qr, 700, 262, 150, 150);
+                ctx.fillStyle = '#64748b';
+                ctx.font = '12px Segoe UI, Arial, sans-serif';
+                ctx.fillText('Scan to verify', 718, 442);
+            } catch (e) { /* continue without QR */ }
+        }
+
+        ctx.fillStyle = '#f1f5f9';
+        ctx.fillRect(0, 488, 900, 52);
+        ctx.fillStyle = '#475569';
+        ctx.font = '14px Segoe UI, Arial, sans-serif';
+        ctx.fillText('Keep this ticket safe. It is required to claim your booked bicycle.', 40, 519);
+
+        const link = document.createElement('a');
+        link.download = `Bicycle-Ticket-${String(ticket.code || 'booking').replace(/[^A-Za-z0-9_-]/g, '')}.png`;
+        link.href = canvas.toDataURL('image/png');
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+    }
+
+    document.getElementById('downloadTicketBtn').addEventListener('click', async () => {
+        if (currentTicket) await downloadTicket(currentTicket);
     });
 
     document.getElementById('bookAnotherBtn').addEventListener('click', () => {
-        document.getElementById('successOverlay').classList.remove('active');
+        ticketOverlay.classList.remove('active');
         document.getElementById('riderName').value = '';
         document.getElementById('riderPhone').value = '';
         selectedBike = null;
         loadData();
     });
 
-    document.getElementById('successOverlay').addEventListener('click', (e) => {
-        if (e.target.id === 'successOverlay') e.target.classList.remove('active');
+    ticketOverlay.addEventListener('click', (e) => {
+        if (e.target === ticketOverlay) ticketOverlay.classList.remove('active');
     });
 
+    document.getElementById('bookingForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        showError('');
+        const riderName = document.getElementById('riderName').value.trim();
+        const phone = document.getElementById('riderPhone').value.trim();
+        if (!riderName) { showError('Please enter your full name.'); return; }
+        if (!phone || phone.replace(/\D/g, '').length < 9) {
+            showError('A valid phone number is required for M-Pesa payment.');
+            return;
+        }
+        if (!selectedBike) { showError('Please select an available bicycle.'); return; }
+
+        setSubmitting(true, 'Starting M-Pesa...');
+        try {
+            if (!pendingBookingId) {
+                const res = await fetch('/api/bookings', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        rider_name: riderName,
+                        phone,
+                        booking_date: dateInput.value,
+                        duration_hours: Number(durationInput.value),
+                        bike: selectedBike
+                    })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.error || 'Failed to create booking');
+                pendingBookingId = data.id;
+            }
+
+            const chargeRes = await fetch(`/api/bookings/${pendingBookingId}/charge`, { method: 'POST' });
+            const charge = await chargeRes.json().catch(() => ({}));
+            if (!chargeRes.ok) throw new Error(charge.error || 'Failed to start M-Pesa payment');
+
+            const amount = Number(charge.amount) || Math.round(Number(durationInput.value) * RATE_PER_HOUR);
+            const chargePhone = charge.phone || phone;
+            showWaiting(charge.reference, amount, chargePhone);
+
+            if (charge.authorization_url && !charge.provider) {
+                window.open(charge.authorization_url, '_blank');
+            }
+
+            const result = await pollForPayment(charge.reference, amount, chargePhone);
+            await showTicketModal(result);
+        } catch (err) {
+            closeWaiting();
+            showError(err.message);
+        } finally {
+            setSubmitting(false);
+        }
+    });
+
+    loadSettings();
     loadData();
     setInterval(loadData, 30000);
 </script>

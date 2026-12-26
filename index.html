@@ -1217,6 +1217,87 @@ h2 {
     margin-bottom: 10px;
 }
 
+.bookings-date-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #334155;
+}
+
+.bookings-date-bar input[type="date"] {
+    padding: 7px 10px;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 13px;
+    color: #0f172a;
+}
+
+.bookings-today-btn {
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #334155;
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.bookings-today-btn:hover { background: #dbeafe; border-color: #93c5fd; color: #1d4ed8; }
+
+.bookings-section-title { margin: 0 0 4px; font-size: 17px; font-weight: 800; color: #0f172a; }
+.bookings-section-subtitle { margin: 0 0 14px; font-size: 13px; color: #64748b; }
+
+.pending-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #e0f2fe;
+    color: #0369a1;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.ticket-verify-box {
+    margin-top: 18px;
+    padding: 14px 16px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #f8fafc;
+}
+
+.ticket-verify-box > label { display: block; font-size: 13px; font-weight: 700; color: #334155; margin-bottom: 8px; }
+.ticket-verify-row { display: flex; gap: 8px; }
+.ticket-verify-row input {
+    flex: 1;
+    min-width: 0;
+    padding: 9px 12px;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 13px;
+}
+.ticket-verify-row button {
+    padding: 9px 14px;
+    border: none;
+    border-radius: 8px;
+    background: #2563eb;
+    color: white;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.ticket-verify-row button:hover { background: #1d4ed8; }
+#ticketVerifyResult { margin-top: 10px; font-size: 13px; line-height: 1.5; }
+.ticket-verify-ok { color: #15803d; background: #dcfce7; border: 1px solid #86efac; padding: 10px 12px; border-radius: 8px; }
+.ticket-verify-err { color: #b91c1c; background: #fee2e2; border: 1px solid #fecaca; padding: 10px 12px; border-radius: 8px; }
+
 .modal-header {
     padding: 24px 24px 20px;
     border-bottom: 1px solid #e2e8f0;
@@ -2138,11 +2219,26 @@ h2 {
             </button>
         </div>
         <div class="modal-body" id="bookingsModalBody">
-            <div class="bookings-empty">Loading bookings...</div>
+            <div class="bookings-date-bar">
+                <label for="bookingsDateFilter">Show bookings for</label>
+                <input type="date" id="bookingsDateFilter">
+                <button type="button" class="bookings-today-btn" id="bookingsTodayBtn">Today</button>
+            </div>
+            <div id="bookingsTableWrap">
+                <div class="bookings-empty">Loading bookings...</div>
+            </div>
+            <div class="ticket-verify-box">
+                <label for="ticketCodeInput">Verify a rider's ticket</label>
+                <div class="ticket-verify-row">
+                    <input type="text" id="ticketCodeInput" placeholder="Ticket code or M-Pesa code">
+                    <button type="button" id="verifyTicketBtn">Verify Ticket</button>
+                </div>
+                <div id="ticketVerifyResult"></div>
+            </div>
         </div>
         <div class="modal-footer">
             <button class="modal-button secondary" onclick="closeBookings()">Close</button>
-            <button class="modal-button primary" onclick="window.location.href='/book'">Book a Bike</button>
+            <a class="modal-button primary" href="/book" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block;">Open Booking Page</a>
         </div>
     </div>
 </div>
@@ -2633,9 +2729,16 @@ h2 {
     // Initialize modal on page load
     Modal.init();
 
+    // Admin-only API helper (dashboard is managed by the admin)
+    let AUTH_PIN = '9198'; // Can be changed in settings
+    function adminFetch(url, options = {}) {
+        const headers = { ...(options.headers || {}), 'x-admin-pin': AUTH_PIN };
+        if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+        return fetch(url, { ...options, headers });
+    }
+
     // QR Scanner WebSocket System
     let qrWs = null;
-    let AUTH_PIN = '9198'; // Can be changed in settings
     let qrCodeInstance = null;
     let qrInitialized = false;
 
@@ -3104,7 +3207,7 @@ h2 {
         try {
             const [rides, bikes] = await Promise.all([
                 fetch('/api/rides').then(r => r.json()),
-                fetch('/api/bikes').then(r => r.json())
+                adminFetch('/api/bikes').then(r => r.json())
             ]);
 
             // Mark busy bikes from active rides
@@ -3718,7 +3821,7 @@ h2 {
         try {
             // Load current settings
             const settings = await fetch('/api/settings').then(r => r.json());
-            const bikes = await fetch('/api/bikes').then(r => r.json());
+            const bikes = await adminFetch('/api/bikes').then(r => r.json());
 
             RATE_PER_HOUR = parseFloat(settings.rate_per_hour) || 50;
             RATE_PER_MINUTE = RATE_PER_HOUR / 60;
@@ -3781,7 +3884,14 @@ h2 {
         });
     })();
 
-    // ===== Bookings Functions =====
+    // ===== Bookings Functions (Admin Only) =====
+
+    function bookingLocalDateString(date = new Date()) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    }
 
     function formatBookingDuration(hours) {
         const totalMinutes = Math.round(Number(hours) * 60);
@@ -3794,11 +3904,14 @@ h2 {
 
     async function updateBookingsBadge() {
         try {
-            const bookings = await fetch('/api/bookings').then(r => r.json());
+            const res = await adminFetch('/api/bookings');
+            if (!res.ok) return;
+            const bookings = await res.json();
+            const confirmed = bookings.filter(b => b.status === 'booked').length;
             const badge = document.getElementById('bookingsBadge');
             if (!badge) return;
-            badge.textContent = bookings.length;
-            badge.style.display = bookings.length > 0 ? 'inline-block' : 'none';
+            badge.textContent = confirmed;
+            badge.style.display = confirmed > 0 ? 'inline-block' : 'none';
         } catch (err) {
             console.error('Failed to update bookings badge:', err);
         }
@@ -3814,48 +3927,69 @@ h2 {
     }
 
     async function loadBookings() {
-        const body = document.getElementById('bookingsModalBody');
+        const wrap = document.getElementById('bookingsTableWrap');
+        const dateFilter = document.getElementById('bookingsDateFilter');
+        const selectedDate = dateFilter.value || bookingLocalDateString();
+        const heading = selectedDate === bookingLocalDateString() ? 'Today' : selectedDate;
+        wrap.innerHTML = '<div class="bookings-empty">Loading bookings...</div>';
         try {
-            const bookings = await fetch('/api/bookings').then(r => r.json());
-            document.getElementById('bookingsModalCount').textContent = bookings.length;
+            const url = `/api/bookings?date=${encodeURIComponent(selectedDate)}`;
+            const res = await adminFetch(url);
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Failed to load bookings');
+            const bookings = Array.isArray(data) ? data : [];
+
+            const allRes = await adminFetch('/api/bookings');
+            const allBookings = allRes.ok ? await allRes.json() : [];
+            const confirmedCount = allBookings.filter(b => b.status === 'booked').length;
+            document.getElementById('bookingsModalCount').textContent = confirmedCount;
             const badge = document.getElementById('bookingsBadge');
             if (badge) {
-                badge.textContent = bookings.length;
-                badge.style.display = bookings.length > 0 ? 'inline-block' : 'none';
+                badge.textContent = confirmedCount;
+                badge.style.display = confirmedCount > 0 ? 'inline-block' : 'none';
             }
 
             if (!bookings.length) {
-                body.innerHTML = `
-                    <div class="bookings-empty">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-                        <div>No booked bicycles yet.</div>
-                        <div style="margin-top: 6px;">Use <strong>Book a Bike</strong> to reserve one for a day.</div>
+                wrap.innerHTML = `
+                    <h4 class="bookings-section-title">Bookings for ${escapeChartText(heading)}</h4>
+                    <p class="bookings-section-subtitle">Bicycles reserved on the selected date</p>
+                    <div class="bookings-table-wrap">
+                        <table class="bookings-table">
+                            <thead><tr><th>Bike No.</th><th>Rider Name</th><th>Date</th><th>Duration</th><th>Status</th><th></th></tr></thead>
+                            <tbody><tr><td colspan="6" class="bookings-empty">No bookings for this date</td></tr></tbody>
+                        </table>
                     </div>`;
                 return;
             }
 
-            body.innerHTML = `
+            wrap.innerHTML = `
+                <h4 class="bookings-section-title">Bookings for ${escapeChartText(heading)}</h4>
+                <p class="bookings-section-subtitle">Bicycles reserved on the selected date</p>
                 <div style="overflow-x: auto;">
                     <table class="bookings-table">
                         <thead>
                             <tr><th>Bike No.</th><th>Rider Name</th><th>Date</th><th>Duration</th><th>Status</th><th></th></tr>
                         </thead>
                         <tbody>
-                            ${bookings.map(b => `
+                            ${bookings.map(b => {
+                                const isPending = b.status === 'pending_payment';
+                                return `
                                 <tr>
                                     <td><strong>${escapeChartText(String(parseInt(b.bike, 10)).padStart(3, '0'))}</strong></td>
                                     <td>${escapeChartText(b.rider_name)}</td>
                                     <td>${escapeChartText(b.booking_date)}</td>
                                     <td>${escapeChartText(b.duration_label || `Booked for ${formatBookingDuration(b.duration_hours)}`)}</td>
-                                    <td><span class="booking-badge">📅 Booked</span></td>
+                                    <td>${isPending
+                                        ? '<span class="pending-badge">Awaiting Payment</span>'
+                                        : '<span class="booking-badge">📅 Booked</span>'}</td>
                                     <td><button type="button" class="booking-cancel-btn" onclick="cancelBooking(${b.id})">Cancel</button></td>
-                                </tr>
-                            `).join('')}
+                                </tr>`;
+                            }).join('')}
                         </tbody>
                     </table>
                 </div>`;
         } catch (err) {
-            body.innerHTML = `<div class="bookings-empty">Failed to load bookings: ${escapeChartText(err.message)}</div>`;
+            wrap.innerHTML = `<div class="bookings-empty">Failed to load bookings: ${escapeChartText(err.message)}</div>`;
         }
     }
 
@@ -3866,7 +4000,7 @@ h2 {
         });
         if (!confirmed) return;
         try {
-            const res = await fetch(`/api/bookings/${id}`, { method: 'DELETE' });
+            const res = await adminFetch(`/api/bookings/${id}`, { method: 'DELETE' });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Failed to cancel booking');
             await Promise.all([loadBookings(), updateBikeStatuses(), updateBookingsBadge()]);
@@ -3876,9 +4010,45 @@ h2 {
         }
     }
 
+    async function verifyRiderTicket() {
+        const input = document.getElementById('ticketCodeInput');
+        const result = document.getElementById('ticketVerifyResult');
+        const code = input.value.trim();
+        if (!code) { result.innerHTML = '<div class="ticket-verify-err">Enter a ticket code or M-Pesa code.</div>'; return; }
+        result.innerHTML = 'Checking ticket...';
+        try {
+            const res = await adminFetch(`/api/bookings/ticket/${encodeURIComponent(code)}`);
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Ticket not found');
+            const b = data.booking;
+            result.innerHTML = `<div class="ticket-verify-ok"><strong>✅ Valid Paid Ticket</strong><br>
+                Bike ${escapeChartText(String(parseInt(b.bike, 10)).padStart(3, '0'))} · ${escapeChartText(b.rider_name)} ·
+                ${escapeChartText(b.booking_date)} · ${escapeChartText(b.duration_label)}<br>
+                Ticket: ${escapeChartText(b.ticket_code || 'N/A')} · M-Pesa Code: ${escapeChartText(b.payment_reference || 'N/A')}</div>`;
+        } catch (err) {
+            result.innerHTML = `<div class="ticket-verify-err">❌ ${escapeChartText(err.message)}</div>`;
+        }
+    }
+
     (function initBookingsOverlay() {
         const overlay = document.getElementById('bookingsOverlay');
         if (!overlay) return;
+        const dateFilter = document.getElementById('bookingsDateFilter');
+        if (dateFilter) {
+            dateFilter.value = bookingLocalDateString();
+            dateFilter.addEventListener('change', loadBookings);
+        }
+        const todayBtn = document.getElementById('bookingsTodayBtn');
+        if (todayBtn) todayBtn.addEventListener('click', () => {
+            dateFilter.value = bookingLocalDateString();
+            loadBookings();
+        });
+        const verifyBtn = document.getElementById('verifyTicketBtn');
+        if (verifyBtn) verifyBtn.addEventListener('click', verifyRiderTicket);
+        const ticketInput = document.getElementById('ticketCodeInput');
+        if (ticketInput) ticketInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') verifyRiderTicket();
+        });
         overlay.addEventListener('click', (e) => {
             if (e.target === overlay) closeBookings();
         });
@@ -3954,7 +4124,7 @@ h2 {
         const note = bikeNotes.get(number) || '';
 
         try {
-            await fetch(`/api/bikes/${number}`, {
+            await adminFetch(`/api/bikes/${number}`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ status, note })
@@ -3985,6 +4155,7 @@ h2 {
 
         // Initial load
         render();
+        updateBookingsBadge();
     })();
 </script>
 </body>
