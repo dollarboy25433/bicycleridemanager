@@ -2225,6 +2225,9 @@ h2 {
                 <input type="date" id="bookingsDateFilter">
                 <button type="button" class="bookings-today-btn" id="bookingsTodayBtn">Today</button>
                 <button type="button" class="bookings-today-btn" id="bookingsAllBtn">All</button>
+                <button type="button" class="bookings-today-btn" id="bookingsRefreshBtn" title="Refresh bookings list" style="margin-left: auto;">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: inline-block; vertical-align: middle;"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg>
+                </button>
             </div>
             <div id="bookingsTableWrap">
                 <div class="bookings-empty">Loading bookings...</div>
@@ -4007,7 +4010,8 @@ h2 {
 
     async function openBookings() {
         document.getElementById('bookingsOverlay').style.display = 'flex';
-        await loadBookings();
+        // Open with "All" view by default to show all active bookings
+        await loadBookings('all');
     }
 
     function closeBookings() {
@@ -4049,20 +4053,24 @@ h2 {
         
         wrap.innerHTML = '<div class="bookings-empty">Loading bookings...</div>';
         try {
+            console.log('📅 Loading bookings:', { mode, url, selectedDate });
             const res = await adminFetch(url);
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Failed to load bookings');
             let bookings = Array.isArray(data) ? data : [];
+            console.log('📊 Received bookings:', bookings.length, bookings);
 
             // Filter for "all" mode: only show bookings from today onwards
             if (mode === 'all') {
                 const today = bookingLocalDateString();
                 bookings = bookings.filter(b => b.booking_date >= today);
+                console.log('📊 Filtered bookings (today onwards):', bookings.length);
             }
 
             const allRes = await adminFetch('/api/bookings');
             const allBookings = allRes.ok ? await allRes.json() : [];
             const confirmedCount = allBookings.filter(b => b.status === 'booked').length;
+            console.log('✅ Total confirmed bookings:', confirmedCount);
             document.getElementById('bookingsModalCount').textContent = confirmedCount;
             const badge = document.getElementById('bookingsBadge');
             if (badge) {
@@ -4080,6 +4088,7 @@ h2 {
                             <tbody><tr><td colspan="6" class="bookings-empty">No bookings ${mode === 'all' ? 'from today onwards' : 'for this date'}</td></tr></tbody>
                         </table>
                     </div>`;
+                console.log('ℹ️ No bookings to display for:', heading);
                 return;
             }
 
@@ -4109,7 +4118,9 @@ h2 {
                         </tbody>
                     </table>
                 </div>`;
+            console.log('✅ Rendered', bookings.length, 'bookings');
         } catch (err) {
+            console.error('❌ Failed to load bookings:', err);
             wrap.innerHTML = `<div class="bookings-empty">Failed to load bookings: ${escapeChartText(err.message)}</div>`;
         }
     }
@@ -4167,6 +4178,11 @@ h2 {
         const allBtn = document.getElementById('bookingsAllBtn');
         if (allBtn) allBtn.addEventListener('click', () => {
             loadBookings('all');
+        });
+        const refreshBtn = document.getElementById('bookingsRefreshBtn');
+        if (refreshBtn) refreshBtn.addEventListener('click', () => {
+            console.log('🔄 Refresh button clicked, reloading:', currentBookingsMode);
+            loadBookings(currentBookingsMode);
         });
         const verifyBtn = document.getElementById('verifyTicketBtn');
         if (verifyBtn) verifyBtn.addEventListener('click', verifyRiderTicket);
