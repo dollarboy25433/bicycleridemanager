@@ -551,6 +551,29 @@ label {
     box-shadow: none;
 }
 
+/* Booked status - Amber with calendar icon */
+.bike-item.booked {
+    background: #fef3c7;
+    color: #b45309;
+    border-color: #f59e0b;
+    cursor: not-allowed;
+    opacity: 0.85;
+}
+
+.bike-item.booked::before {
+    content: '📅';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 24px;
+}
+
+.bike-item.booked:hover {
+    transform: none;
+    box-shadow: none;
+}
+
 @keyframes selectPulse {
     0% {
         transform: scale(1);
@@ -1108,6 +1131,90 @@ h2 {
 .settings-modal .modal-footer .modal-button {
     border-radius: 10px;
     padding: 11px 22px;
+}
+
+/* ===== Bookings Modal ===== */
+.bookings-modal .modal-icon {
+    background: #fef3c7;
+    color: #d97706;
+}
+
+.bookings-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: #fef3c7;
+    color: #b45309;
+    font-size: 12px;
+    font-weight: 800;
+    margin-left: 8px;
+}
+
+.bookings-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.bookings-table th,
+.bookings-table td {
+    text-align: left;
+    padding: 12px 12px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.bookings-table th {
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #64748b;
+    background: #f8fafc;
+}
+
+.bookings-table tbody tr:hover { background: #f8fafc; }
+
+.booking-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #fef3c7;
+    color: #b45309;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.booking-cancel-btn {
+    background: none;
+    border: none;
+    color: #dc2626;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 5px 8px;
+    border-radius: 6px;
+}
+
+.booking-cancel-btn:hover { background: #fee2e2; }
+
+.bookings-empty {
+    text-align: center;
+    padding: 36px 16px;
+    color: #64748b;
+    font-size: 14px;
+}
+
+.bookings-empty svg {
+    width: 42px;
+    height: 42px;
+    color: #cbd5e1;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    margin-bottom: 10px;
 }
 
 .modal-header {
@@ -1737,12 +1844,21 @@ h2 {
             <h1>BICYCLE RIDE MANAGER</h1>
             <P>Customer Registration and Ride Recording System</P>
         </div>
-        <button onclick="openSettings()" style="background: rgba(255,255,255,0.12); border: none; color: white; padding: 10px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; line-height: 0; cursor: pointer; transition: background 0.3s, transform 0.3s;"
-                onmouseover="this.style.background='rgba(255,255,255,0.24)'; this.style.transform='rotate(30deg) scale(1.06)'"
-                onmouseout="this.style.background='rgba(255,255,255,0.12)'; this.style.transform=''"
-                title="Settings" aria-label="Settings">
-            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        </button>
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <button onclick="openBookings()" style="position: relative; background: rgba(255,255,255,0.12); border: none; color: white; padding: 10px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; line-height: 0; cursor: pointer; transition: background 0.3s, transform 0.3s;"
+                    onmouseover="this.style.background='rgba(255,255,255,0.24)'; this.style.transform='scale(1.06)'"
+                    onmouseout="this.style.background='rgba(255,255,255,0.12)'; this.style.transform=''"
+                    title="Booked Bikes" aria-label="Booked Bikes">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></svg>
+                <span id="bookingsBadge" style="display: none; position: absolute; top: -3px; right: -3px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: #f59e0b; color: white; font-size: 10px; font-weight: 800; line-height: 18px; text-align: center;">0</span>
+            </button>
+            <button onclick="openSettings()" style="background: rgba(255,255,255,0.12); border: none; color: white; padding: 10px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; line-height: 0; cursor: pointer; transition: background 0.3s, transform 0.3s;"
+                    onmouseover="this.style.background='rgba(255,255,255,0.24)'; this.style.transform='rotate(30deg) scale(1.06)'"
+                    onmouseout="this.style.background='rgba(255,255,255,0.12)'; this.style.transform=''"
+                    title="Settings" aria-label="Settings">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </button>
+        </div>
     </div>
 </header>
 <div class="container">
@@ -2005,6 +2121,28 @@ h2 {
         <div class="modal-footer" id="modalFooter">
             <button class="modal-button secondary" id="modalCancel">Cancel</button>
             <button class="modal-button primary" id="modalConfirm">Confirm</button>
+        </div>
+    </div>
+</div>
+
+<!-- Bookings Modal -->
+<div class="modal-overlay" id="bookingsOverlay">
+    <div class="modal settings-modal bookings-modal" role="dialog" aria-modal="true" aria-label="Booked Bikes">
+        <div class="modal-header">
+            <h3>
+                <span class="modal-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></svg></span>
+                <span>Booked Bikes<span class="bookings-count" id="bookingsModalCount">0</span></span>
+            </h3>
+            <button class="settings-close-btn" onclick="closeBookings()" title="Close" aria-label="Close bookings">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <div class="modal-body" id="bookingsModalBody">
+            <div class="bookings-empty">Loading bookings...</div>
+        </div>
+        <div class="modal-footer">
+            <button class="modal-button secondary" onclick="closeBookings()">Close</button>
+            <button class="modal-button primary" onclick="window.location.href='/book'">Book a Bike</button>
         </div>
     </div>
 </div>
@@ -2915,6 +3053,7 @@ h2 {
     function selectBike(bikeNumber, bikeElement) {
         // Check if bike has any unavailable status
         if (bikeElement.classList.contains('busy') ||
+            bikeElement.classList.contains('booked') ||
             bikeElement.classList.contains('repair') ||
             bikeElement.classList.contains('sold') ||
             bikeElement.classList.contains('unavailable')) {
@@ -2922,6 +3061,8 @@ h2 {
             let statusMsg = 'This bicycle is not available.';
             if (bikeElement.classList.contains('busy')) {
                 statusMsg = `Bicycle ${parseInt(bikeNumber)} is currently in use. Please select another bicycle.`;
+            } else if (bikeElement.classList.contains('booked')) {
+                statusMsg = `Bicycle ${parseInt(bikeNumber)} is booked for today. Please select another bicycle.`;
             } else if (bikeElement.classList.contains('repair')) {
                 statusMsg = `Bicycle ${parseInt(bikeNumber)} is under repair. Please select another bicycle.`;
             } else if (bikeElement.classList.contains('sold')) {
@@ -2993,6 +3134,7 @@ h2 {
 
                     // Set tooltip
                     const statusLabels = {
+                        'booked': '📅 Booked',
                         'repair': '🔧 Under Repair',
                         'sold': '💰 Sold',
                         'unavailable': '❌ Unavailable'
@@ -3563,9 +3705,11 @@ h2 {
 
     // Initial render and auto-refresh every 30 seconds
     render();
+    updateBookingsBadge();
     setInterval(() => {
         render();
         updateBikeStatuses();
+        updateBookingsBadge();
     }, 30000);
 
     // Settings Functions
@@ -3598,18 +3742,23 @@ h2 {
 
             // Populate bikes list
             const bikesList = document.getElementById('bikeManagementList');
-            bikesList.innerHTML = bikes.map(bike => `
-                <div style="border: 2px solid ${bike.status === 'available' ? '#10b981' : '#ef4444'}; border-radius: 8px; padding: 12px; background: ${bike.status === 'available' ? '#ecfdf5' : '#fee2e2'};">
-                    <div style="font-weight: bold; font-size: 16px; margin-bottom: 8px;">Bike ${bike.number}</div>
-                    <select onchange="updateBikeStatus('${bike.number}', this.value)" style="width: 100%; padding: 6px; border: 1px solid #cbd5e1; border-radius: 4px; margin-bottom: 6px;">
+            bikesList.innerHTML = bikes.map(bike => {
+                const borderColor = bike.status === 'available' ? '#10b981' : bike.status === 'booked' ? '#f59e0b' : '#ef4444';
+                const bgColor = bike.status === 'available' ? '#ecfdf5' : bike.status === 'booked' ? '#fffbeb' : '#fee2e2';
+                const isBooked = bike.status === 'booked';
+                return `
+                <div style="border: 2px solid ${borderColor}; border-radius: 8px; padding: 12px; background: ${bgColor};">
+                    <div style="font-weight: bold; font-size: 16px; margin-bottom: 8px;">Bike ${escapeChartText(bike.number)} ${isBooked ? '<span class="booking-badge">📅 Booked</span>' : ''}</div>
+                    <select onchange="updateBikeStatus('${escapeChartText(bike.number)}', this.value)" style="width: 100%; padding: 6px; border: 1px solid #cbd5e1; border-radius: 4px; margin-bottom: 6px;">
                         <option value="available" ${bike.status === 'available' ? 'selected' : ''}>✅ Available</option>
+                        <option value="booked" disabled ${isBooked ? 'selected' : ''}>📅 Booked (cancel booking to release)</option>
                         <option value="repair" ${bike.status === 'repair' ? 'selected' : ''}>🔧 Under Repair</option>
                         <option value="sold" ${bike.status === 'sold' ? 'selected' : ''}>💰 Sold</option>
                         <option value="unavailable" ${bike.status === 'unavailable' ? 'selected' : ''}>❌ Unavailable</option>
                     </select>
-                    <input type="text" placeholder="Note (optional)" value="${bike.note || ''}" onchange="updateBikeNote('${bike.number}', this.value)" style="width: 100%; padding: 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 12px;">
-                </div>
-            `).join('');
+                    <input type="text" placeholder="Note (optional)" value="${escapeChartText(bike.note || '')}" onchange="updateBikeNote('${escapeChartText(bike.number)}', this.value)" style="width: 100%; padding: 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 12px;">
+                </div>`;
+            }).join('');
 
             document.getElementById('settingsOverlay').style.display = 'flex';
         } catch (error) {
@@ -3629,6 +3778,112 @@ h2 {
         });
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && settingsOverlay.style.display === 'flex') closeSettings();
+        });
+    })();
+
+    // ===== Bookings Functions =====
+
+    function formatBookingDuration(hours) {
+        const totalMinutes = Math.round(Number(hours) * 60);
+        const h = Math.floor(totalMinutes / 60);
+        const m = totalMinutes % 60;
+        const hourText = h ? `${h}hr${h === 1 ? '' : 's'}` : '';
+        const minText = m ? `${m}min` : '';
+        return [hourText, minText].filter(Boolean).join(' ') || '0min';
+    }
+
+    async function updateBookingsBadge() {
+        try {
+            const bookings = await fetch('/api/bookings').then(r => r.json());
+            const badge = document.getElementById('bookingsBadge');
+            if (!badge) return;
+            badge.textContent = bookings.length;
+            badge.style.display = bookings.length > 0 ? 'inline-block' : 'none';
+        } catch (err) {
+            console.error('Failed to update bookings badge:', err);
+        }
+    }
+
+    async function openBookings() {
+        document.getElementById('bookingsOverlay').style.display = 'flex';
+        await loadBookings();
+    }
+
+    function closeBookings() {
+        document.getElementById('bookingsOverlay').style.display = 'none';
+    }
+
+    async function loadBookings() {
+        const body = document.getElementById('bookingsModalBody');
+        try {
+            const bookings = await fetch('/api/bookings').then(r => r.json());
+            document.getElementById('bookingsModalCount').textContent = bookings.length;
+            const badge = document.getElementById('bookingsBadge');
+            if (badge) {
+                badge.textContent = bookings.length;
+                badge.style.display = bookings.length > 0 ? 'inline-block' : 'none';
+            }
+
+            if (!bookings.length) {
+                body.innerHTML = `
+                    <div class="bookings-empty">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                        <div>No booked bicycles yet.</div>
+                        <div style="margin-top: 6px;">Use <strong>Book a Bike</strong> to reserve one for a day.</div>
+                    </div>`;
+                return;
+            }
+
+            body.innerHTML = `
+                <div style="overflow-x: auto;">
+                    <table class="bookings-table">
+                        <thead>
+                            <tr><th>Bike No.</th><th>Rider Name</th><th>Date</th><th>Duration</th><th>Status</th><th></th></tr>
+                        </thead>
+                        <tbody>
+                            ${bookings.map(b => `
+                                <tr>
+                                    <td><strong>${escapeChartText(String(parseInt(b.bike, 10)).padStart(3, '0'))}</strong></td>
+                                    <td>${escapeChartText(b.rider_name)}</td>
+                                    <td>${escapeChartText(b.booking_date)}</td>
+                                    <td>${escapeChartText(b.duration_label || `Booked for ${formatBookingDuration(b.duration_hours)}`)}</td>
+                                    <td><span class="booking-badge">📅 Booked</span></td>
+                                    <td><button type="button" class="booking-cancel-btn" onclick="cancelBooking(${b.id})">Cancel</button></td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>`;
+        } catch (err) {
+            body.innerHTML = `<div class="bookings-empty">Failed to load bookings: ${escapeChartText(err.message)}</div>`;
+        }
+    }
+
+    async function cancelBooking(id) {
+        const confirmed = await Modal.confirm('Cancel this booking and release the bicycle?', 'Cancel Booking', {
+            confirmText: 'Cancel Booking',
+            confirmClass: 'danger'
+        });
+        if (!confirmed) return;
+        try {
+            const res = await fetch(`/api/bookings/${id}`, { method: 'DELETE' });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Failed to cancel booking');
+            await Promise.all([loadBookings(), updateBikeStatuses(), updateBookingsBadge()]);
+            await Modal.success('Booking cancelled and bicycle released.', 'Booking Cancelled');
+        } catch (err) {
+            await Modal.error(err.message, 'Error');
+        }
+    }
+
+    (function initBookingsOverlay() {
+        const overlay = document.getElementById('bookingsOverlay');
+        if (!overlay) return;
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay) closeBookings();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && overlay.style.display === 'flex') closeBookings();
         });
     })();
 

@@ -162,6 +162,17 @@ async function initPostgres() {
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             paid_at TIMESTAMP
         );
+        CREATE TABLE IF NOT EXISTS bookings (
+            id SERIAL PRIMARY KEY,
+            bike TEXT NOT NULL,
+            rider_name TEXT NOT NULL,
+            phone TEXT,
+            booking_date TEXT NOT NULL,
+            duration_hours DOUBLE PRECISION NOT NULL,
+            status TEXT DEFAULT 'booked',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_bookings_bike_date ON bookings (bike, booking_date);
         INSERT INTO settings ("key", "value") VALUES ('rate_per_hour', '50'), ('auth_pin', '9198')
             ON CONFLICT ("key") DO NOTHING;
     `);
@@ -252,6 +263,19 @@ async function initSqlite() {
             paid_at DATETIME
         )
     `);
+    sqliteDb.run(`
+        CREATE TABLE IF NOT EXISTS bookings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            bike TEXT NOT NULL,
+            rider_name TEXT NOT NULL,
+            phone TEXT,
+            booking_date TEXT NOT NULL,
+            duration_hours REAL NOT NULL,
+            status TEXT DEFAULT 'booked',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+    `);
+    sqliteDb.run('CREATE INDEX IF NOT EXISTS idx_bookings_bike_date ON bookings (bike, booking_date)');
 
     sqliteDb.run("INSERT OR IGNORE INTO settings (\"key\", \"value\") VALUES ('rate_per_hour', '50')");
     sqliteDb.run("INSERT OR IGNORE INTO settings (\"key\", \"value\") VALUES ('auth_pin', '9198')");

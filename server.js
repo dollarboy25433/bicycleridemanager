@@ -173,6 +173,53 @@ function generateReference(prefix, rideId) {
     return `${prefix}-${rideId}-${Date.now().toString(36).toUpperCase()}-${rand}`;
 }
 
+// ===== Booking helpers =====
+const BOOKING_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function localDateString(date = new Date()) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+function isValidDateString(value) {
+    if (!BOOKING_DATE_RE.test(value)) return false;
+    const [y, m, d] = value.split('-').map(Number);
+    const parsed = new Date(y, m - 1, d);
+    return parsed.getFullYear() === y && parsed.getMonth() === m - 1 && parsed.getDate() === d;
+}
+
+function normalizeBikeNumber(bike) {
+    const digits = String(bike || '').replace(/\D/g, '');
+    return digits ? digits.padStart(3, '0') : '';
+}
+
+function formatBookingDuration(hours) {
+    const totalMinutes = Math.round(Number(hours) * 60);
+    const h = Math.floor(totalMinutes / 60);
+    const m = totalMinutes % 60;
+    const hourText = h ? `${h}hr${h === 1 ? '' : 's'}` : '';
+    const minText = m ? `${m}min` : '';
+    return [hourText, minText].filter(Boolean).join(' ') || '0min';
+}
+
+function mapBookingRow(row) {
+    if (!row) return null;
+    const durationHours = Number(row.duration_hours) || 0;
+    return {
+        id: Number(row.id),
+        bike: row.bike,
+        rider_name: row.rider_name,
+        phone: row.phone || '',
+        booking_date: row.booking_date,
+        duration_hours: durationHours,
+        duration_label: `Booked for ${formatBookingDuration(durationHours)}`,
+        status: row.status,
+        created_at: row.created_at
+    };
+}
+
 // Finalize an active ride with payment details
 async function finalizeRide(rideId, end, payment, method = 'cash', reference = null) {
     const ride = await getRideById(rideId);
@@ -334,7 +381,7 @@ app.post("/api/rides", async (req, res) => {
         const normalizedName = String(name).trim();
         const normalizedPhone = phone ? String(phone).trim() : "";
         const normalizedNationalId = national_id ? String(national_id).trim() : "";
-        const normalizedBike = String(bike).trim();
+        const normalizedBike = normalizeBikeNumber(bike) || String(bike).trim();
 
         // Check if bike is already in use
         const bikeCheck = await db.get(
@@ -343,6 +390,18 @@ app.post("/api/rides", async (req, res) => {
         );
         if (bikeCheck) {
             return res.status(400).json({ error: "This bicycle is currently in use!" });
+        }
+
+        // Block rides on booked or out-of-service bicycles
+        const bikeStatusRow = await db.get('SELECT status, note FROM bikes WHERE CAST("number" AS INTEGER) = ?', [Number(normalizedBike) || -1]);
+        if (bikeStatusRow && bikeStatusRow.status !== 'available') {
+            const messages = {
+                booked: "This bicycle is booked for today. Choose another bicycle.",
+                repair: "This bicycle is under repair. Choose another bicycle.",
+                sold: "This bicycle has been sold. Choose another bicycle.",
+                unavailable: "This bicycle is unavailable. Choose another bicycle."
+            };
+            return res.status(400).json({ error: messages[bikeStatusRow.status] || "This bicycle is not available." });
         }
 
         // Prevent same phone number from having multiple active rides
@@ -707,15 +766,32 @@ app.patch("/api/settings/:key", async (req, res) => {
     }
 });
 
-// Get all bikes with status
+// Get all bikes with status (optionally for a specific booking date)
 app.get("/api/bikes", async (req, res) => {
     try {
-        const rows = await db.all('SELECT "number", status, note FROM bikes ORDER BY CAST("number" AS INTEGER)');
-        res.json(rows.map(row => ({
-            number: row.number,
-            status: row.status,
-            note: row.note
-        })));
+        const date = String(req.query.date || localDateString()).trim();
+        const [rows, bookings] = await Promise.all([
+            db.all('SELECT "number", status, note FROM bikes ORDER BY CAST("number" AS INTEGER)'),
+            isValidDateString(date)
+                ? db.all('SELECT "id", bike, rider_name, booking_date, duration_hours FROM bookings WHERE status = \'booked\' AND booking_date = ?', [date])
+                : Promise.resolve([])
+        ]);
+        const bookedByBike = new Map();
+        bookings.forEach(b => bookedByBike.set(normalizeBikeNumber(b.bike), mapBookingRow(b)));
+
+        res.json(rows.map(row => {
+            const booking = bookedByBike.get(normalizeBikeNumber(row.number)) || null;
+            let status = row.status;
+            if (status === 'booked' && !booking) status = 'available'; // self-heal stale status
+            if (booking && (status === 'available' || status === 'booked')) status = 'booked';
+            return {
+                number: row.number,
+                status,
+                base_status: row.status,
+                note: booking ? `Booked by ${booking.rider_name} for ${formatBookingDuration(booking.duration_hours)}` : row.note,
+                booking
+            };
+        }));
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
@@ -726,10 +802,141 @@ app.patch("/api/bikes/:number", async (req, res) => {
     try {
         const { number } = req.params;
         const { status, note } = req.body;
+        const allowed = ['available', 'repair', 'sold', 'unavailable'];
+        if (!allowed.includes(status)) {
+            return res.status(400).json({ error: "Invalid bike status. Cancel the booking to release a booked bicycle." });
+        }
+        const normalized = normalizeBikeNumber(number) || String(number).trim();
+        const today = localDateString();
+        const todayBooking = await db.get(
+            'SELECT "id" FROM bookings WHERE status = \'booked\' AND booking_date = ? AND LOWER(TRIM(bike)) IN (?, ?) LIMIT 1',
+            [today, normalized, String(parseInt(normalized, 10))]
+        );
+        if (todayBooking && status !== 'available') {
+            return res.status(400).json({ error: "Cancel today's booking before changing this bicycle's status." });
+        }
 
-        await db.run('UPDATE bikes SET status = ?, note = ? WHERE "number" = ?', [status, note || null, number]);
+        await db.run('UPDATE bikes SET status = ?, note = ? WHERE CAST("number" AS INTEGER) = ?', [status, note || null, parseInt(normalized, 10) || -1]);
 
         res.json({ message: "Bike status updated successfully" });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// ===== Bookings =====
+
+// List booked bikes (optionally filtered by date)
+app.get("/api/bookings", async (req, res) => {
+    try {
+        const date = String(req.query.date || '').trim();
+        let rows;
+        if (date) {
+            if (!isValidDateString(date)) {
+                return res.status(400).json({ error: "Invalid date format (use YYYY-MM-DD)" });
+            }
+            rows = await db.all(
+                'SELECT * FROM bookings WHERE status = \'booked\' AND booking_date = ? ORDER BY booking_date DESC, "id" DESC',
+                [date]
+            );
+        } else {
+            rows = await db.all('SELECT * FROM bookings WHERE status = \'booked\' ORDER BY booking_date DESC, "id" DESC');
+        }
+        res.json(rows.map(mapBookingRow));
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Create a booking
+app.post("/api/bookings", async (req, res) => {
+    try {
+        const riderName = String(req.body.rider_name || '').trim();
+        const phone = String(req.body.phone || '').trim();
+        let bike = normalizeBikeNumber(req.body.bike);
+        const bookingDate = String(req.body.booking_date || localDateString()).trim();
+        const durationHours = Number(req.body.duration_hours);
+
+        if (!riderName) return res.status(400).json({ error: "Rider name is required" });
+        if (!bike) return res.status(400).json({ error: "Bicycle is required" });
+        if (!isValidDateString(bookingDate)) return res.status(400).json({ error: "Invalid booking date (use YYYY-MM-DD)" });
+        if (!Number.isFinite(durationHours) || durationHours <= 0 || durationHours > 24) {
+            return res.status(400).json({ error: "Duration must be between 0 and 24 hours" });
+        }
+        const today = localDateString();
+        if (bookingDate < today) {
+            return res.status(400).json({ error: "Booking date cannot be in the past" });
+        }
+
+        // Verify bicycle exists and is not out of service (bikes.number may be "1" or "001")
+        const bikeRow = await db.get('SELECT "number", status FROM bikes WHERE CAST("number" AS INTEGER) = ?', [Number(bike)]);
+        if (!bikeRow) return res.status(404).json({ error: "Bicycle not found" });
+        bike = bikeRow.number;
+        if (['repair', 'sold', 'unavailable'].includes(bikeRow.status)) {
+            return res.status(400).json({ error: `This bicycle is ${bikeRow.status === 'repair' ? 'under repair' : bikeRow.status}. Choose another bicycle.` });
+        }
+
+        // If booking for today, make sure the bicycle is not on an active ride
+        if (bookingDate === today) {
+            const activeRide = await db.get(
+                'SELECT "id" FROM rides WHERE status = \'active\' AND LOWER(TRIM("bike")) IN (?, ?) LIMIT 1',
+                [bike, normalizeBikeNumber(bike)]
+            );
+            if (activeRide) return res.status(400).json({ error: "This bicycle is currently in use. Stop the active ride first." });
+        }
+
+        // One active booking per bicycle per day
+        const existing = await db.get(
+            'SELECT "id" FROM bookings WHERE status = \'booked\' AND booking_date = ? AND LOWER(TRIM(bike)) IN (?, ?) LIMIT 1',
+            [bookingDate, bike, normalizeBikeNumber(bike)]
+        );
+        if (existing) {
+            return res.status(400).json({ error: "This bicycle is already booked for that date." });
+        }
+
+        const inserted = await db.get(
+            'INSERT INTO bookings (bike, rider_name, phone, booking_date, duration_hours, status) VALUES (?, ?, ?, ?, ?, \'booked\') RETURNING "id"',
+            [bike, riderName, phone || null, bookingDate, durationHours]
+        );
+        if (!inserted || inserted.id === undefined) {
+            return res.status(500).json({ error: "Failed to create booking" });
+        }
+
+        // Changing the bicycle state to "booked" for the day it is booked
+        if (bookingDate === today) {
+            const note = `Booked by ${riderName} for ${formatBookingDuration(durationHours)}`;
+            await db.run('UPDATE bikes SET status = \'booked\', note = ? WHERE "number" = ?', [note, bike]);
+        }
+
+        const bookingRow = await db.get('SELECT * FROM bookings WHERE "id" = ?', [inserted.id]);
+        res.status(201).json(mapBookingRow(bookingRow));
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Cancel a booking (restores the bicycle state if it was booked for today)
+app.delete("/api/bookings/:id", async (req, res) => {
+    try {
+        const id = parseInt(req.params.id, 10);
+        if (!Number.isFinite(id)) return res.status(400).json({ error: "Invalid booking id" });
+
+        const booking = await db.get('SELECT * FROM bookings WHERE "id" = ? AND status = \'booked\'', [id]);
+        if (!booking) return res.status(404).json({ error: "Booking not found" });
+
+        await db.run('UPDATE bookings SET status = \'cancelled\' WHERE "id" = ?', [id]);
+
+        if (booking.booking_date === localDateString()) {
+            const other = await db.get(
+                'SELECT "id" FROM bookings WHERE status = \'booked\' AND booking_date = ? AND LOWER(TRIM(bike)) IN (?, ?) LIMIT 1',
+                [booking.booking_date, booking.bike, normalizeBikeNumber(booking.bike)]
+            );
+            if (!other) {
+                await db.run('UPDATE bikes SET status = \'available\', note = NULL WHERE status = \'booked\' AND CAST("number" AS INTEGER) = ?', [Number(booking.bike)]);
+            }
+        }
+
+        res.json({ message: "Booking cancelled successfully" });
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
@@ -764,6 +971,11 @@ app.get("/cards", (req, res) => {
 // Mobile scanner page
 app.get("/scanner", (req, res) => {
     res.sendFile(path.join(__dirname, "scanner.html"));
+});
+
+// Booking page
+app.get("/book", (req, res) => {
+    res.sendFile(path.join(__dirname, "book.html"));
 });
 
 // OCR endpoint using Python
