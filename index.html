@@ -3817,6 +3817,92 @@ h2 {
         updateBookingsBadge();
     }, 30000);
 
+    // ===== Real-time WebSocket Connection =====
+    let ws = null;
+    let wsReconnectTimer = null;
+
+    function connectWebSocket() {
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const wsUrl = `${protocol}//${window.location.host}`;
+        
+        ws = new WebSocket(wsUrl);
+
+        ws.onopen = () => {
+            console.log('✅ WebSocket connected');
+            // Register as admin dashboard
+            ws.send(JSON.stringify({ type: 'register_admin' }));
+            if (wsReconnectTimer) {
+                clearTimeout(wsReconnectTimer);
+                wsReconnectTimer = null;
+            }
+        };
+
+        ws.onmessage = async (event) => {
+            try {
+                const message = JSON.parse(event.data);
+                console.log('📨 WebSocket message:', message.type);
+
+                switch (message.type) {
+                    case 'admin_registered':
+                        console.log('✅ Registered as admin dashboard');
+                        break;
+
+                    case 'booking_created':
+                    case 'booking_cancelled':
+                        // Refresh bookings if modal is open
+                        const bookingsOverlay = document.getElementById('bookingsOverlay');
+                        if (bookingsOverlay && bookingsOverlay.style.display === 'flex') {
+                            await loadBookings(currentBookingsMode);
+                        }
+                        await updateBookingsBadge();
+                        await updateBikeStatuses();
+                        break;
+
+                    case 'ride_started':
+                    case 'ride_completed':
+                        // Refresh rides list and bike statuses
+                        await render();
+                        await updateBikeStatuses();
+                        break;
+
+                    case 'bike_status_changed':
+                        // Refresh bike statuses
+                        await updateBikeStatuses();
+                        break;
+
+                    default:
+                        // Ignore other message types (QR scanner messages)
+                        break;
+                }
+            } catch (error) {
+                console.error('WebSocket message error:', error);
+            }
+        };
+
+        ws.onerror = (error) => {
+            console.error('❌ WebSocket error:', error);
+        };
+
+        ws.onclose = () => {
+            console.log('❌ WebSocket disconnected, reconnecting in 3 seconds...');
+            ws = null;
+            // Reconnect after 3 seconds
+            if (!wsReconnectTimer) {
+                wsReconnectTimer = setTimeout(connectWebSocket, 3000);
+            }
+        };
+    }
+
+    // Connect WebSocket on page load
+    connectWebSocket();
+
+    // Clean up on page unload
+    window.addEventListener('beforeunload', () => {
+        if (ws) {
+            ws.close();
+        }
+    });
+
     // Settings Functions
 
     async function openSettings() {

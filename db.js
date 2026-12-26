@@ -182,6 +182,9 @@ async function initPostgres() {
             ADD COLUMN IF NOT EXISTS payment_reference TEXT,
             ADD COLUMN IF NOT EXISTS ticket_code TEXT;
         CREATE INDEX IF NOT EXISTS idx_bookings_bike_date ON bookings (bike, booking_date);
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_bookings_unique_active 
+            ON bookings (LOWER(TRIM(bike)), booking_date, status) 
+            WHERE status IN ('booked', 'pending_payment');
         INSERT INTO settings ("key", "value") VALUES ('rate_per_hour', '50'), ('auth_pin', '9198')
             ON CONFLICT ("key") DO NOTHING;
     `);
@@ -301,6 +304,9 @@ async function initSqlite() {
         console.error('Booking migration error:', err);
     }
     sqliteDb.run('CREATE INDEX IF NOT EXISTS idx_bookings_bike_date ON bookings (bike, booking_date)');
+    sqliteDb.run(`CREATE UNIQUE INDEX IF NOT EXISTS idx_bookings_unique_active 
+        ON bookings (LOWER(TRIM(bike)), booking_date, status) 
+        WHERE status IN ('booked', 'pending_payment')`);
 
     sqliteDb.run("INSERT OR IGNORE INTO settings (\"key\", \"value\") VALUES ('rate_per_hour', '50')");
     sqliteDb.run("INSERT OR IGNORE INTO settings (\"key\", \"value\") VALUES ('auth_pin', '9198')");

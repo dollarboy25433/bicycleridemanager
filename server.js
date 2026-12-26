@@ -335,6 +335,7 @@ async function finalizeRide(rideId, end, payment, method = 'cash', reference = n
         'UPDATE rides SET "end" = ?, "payment" = ?, "status" = \'completed\', "payment_method" = ?, "payment_reference" = ? WHERE "id" = ?',
         [end, Number(payment), paymentMethod, paymentRef, rideId]
     );
+    
     return { ride: await getRideById(rideId) };
 }
 
@@ -575,6 +576,14 @@ app.post("/api/rides", async (req, res) => {
             return res.status(500).json({ error: "Failed to retrieve created ride" });
         }
 
+        // Broadcast to all admin dashboards
+        if (app.locals.broadcastToAdmins) {
+            app.locals.broadcastToAdmins({
+                type: 'ride_started',
+                data: newRide
+            });
+        }
+
         res.status(201).json(newRide);
     } catch (error) {
         res.status(500).json({ error: error.message });
@@ -604,6 +613,14 @@ app.patch("/api/rides/:id/stop", async (req, res) => {
         const result = await finalizeRide(rideId, end, payment, paymentMethod, paymentReference);
         if (result.error) {
             return res.status(result.code || 400).json({ error: result.error });
+        }
+
+        // Broadcast to all admin dashboards
+        if (app.locals.broadcastToAdmins) {
+            app.locals.broadcastToAdmins({
+                type: 'ride_completed',
+                data: result.ride
+            });
         }
 
         res.json(result.ride);
@@ -1002,6 +1019,14 @@ app.patch("/api/bikes/:number", async (req, res) => {
 
         await db.run('UPDATE bikes SET status = ?, note = ? WHERE CAST("number" AS INTEGER) = ?', [status, note || null, parseInt(normalized, 10) || -1]);
 
+        // Broadcast to all admin dashboards
+        if (app.locals.broadcastToAdmins) {
+            app.locals.broadcastToAdmins({
+                type: 'bike_status_changed',
+                data: { number: normalized, status, note }
+            });
+        }
+
         res.json({ message: "Bike status updated successfully" });
     } catch (error) {
         res.status(500).json({ error: error.message });
@@ -1104,25 +1129,35 @@ app.post("/api/bookings", async (req, res) => {
             if (activeRide) return res.status(400).json({ error: "This bicycle is currently in use. Stop the active ride first." });
         }
 
-        // One active or pending booking per bicycle per day
-        const existing = await db.get(
-            'SELECT "id" FROM bookings WHERE status IN (\'booked\', \'pending_payment\') AND booking_date = ? AND LOWER(TRIM(bike)) IN (?, ?) LIMIT 1',
-            [bookingDate, bike, normalizeBikeNumber(bike)]
-        );
-        if (existing) {
-            return res.status(400).json({ error: "This bicycle is already booked for that date." });
-        }
+        // Atomic insert with unique constraint - will fail if bike already booked
+        try {
+            const inserted = await db.get(
+                'INSERT INTO bookings (bike, rider_name, phone, booking_date, duration_hours, amount, status) VALUES (?, ?, ?, ?, ?, ?, \'pending_payment\') RETURNING "id"',
+                [bike, riderName, phone, bookingDate, durationHours, amount]
+            );
+            if (!inserted || inserted.id === undefined) {
+                return res.status(500).json({ error: "Failed to create booking" });
+            }
 
-        const inserted = await db.get(
-            'INSERT INTO bookings (bike, rider_name, phone, booking_date, duration_hours, amount, status) VALUES (?, ?, ?, ?, ?, ?, \'pending_payment\') RETURNING "id"',
-            [bike, riderName, phone, bookingDate, durationHours, amount]
-        );
-        if (!inserted || inserted.id === undefined) {
-            return res.status(500).json({ error: "Failed to create booking" });
-        }
+            const bookingRow = await db.get('SELECT * FROM bookings WHERE "id" = ?', [inserted.id]);
+            const bookingData = mapBookingRow(bookingRow);
 
-        const bookingRow = await db.get('SELECT * FROM bookings WHERE "id" = ?', [inserted.id]);
-        res.status(201).json({ ...mapBookingRow(bookingRow), payment_required: true });
+            // Broadcast to all admin dashboards
+            if (app.locals.broadcastToAdmins) {
+                app.locals.broadcastToAdmins({
+                    type: 'booking_created',
+                    data: bookingData
+                });
+            }
+
+            res.status(201).json({ ...bookingData, payment_required: true });
+        } catch (error) {
+            // Check if it's a unique constraint violation (double-booking)
+            if (error.message && (error.message.includes('UNIQUE') || error.message.includes('unique'))) {
+                return res.status(400).json({ error: "This bicycle is already booked for that date." });
+            }
+            throw error; // Re-throw other errors
+        }
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
@@ -1232,6 +1267,14 @@ app.delete("/api/bookings/:id", async (req, res) => {
             if (!other) {
                 await db.run('UPDATE bikes SET status = \'available\', note = NULL WHERE status = \'booked\' AND CAST("number" AS INTEGER) = ?', [Number(booking.bike)]);
             }
+        }
+
+        // Broadcast to all admin dashboards
+        if (app.locals.broadcastToAdmins) {
+            app.locals.broadcastToAdmins({
+                type: 'booking_cancelled',
+                data: { id, bike: booking.bike, booking_date: booking.booking_date }
+            });
         }
 
         res.json({ message: "Booking cancelled successfully" });
@@ -1384,7 +1427,7 @@ db.initDatabase().then(() => {
         console.log(`${'='.repeat(60)}\n`);
     });
 
-    // WebSocket Server for QR Code Scanner
+    // WebSocket Server for QR Code Scanner and Real-time Dashboard Updates
     const wss = new WebSocket.Server({
         server,
         // Allow connections from any origin
@@ -1395,6 +1438,20 @@ db.initDatabase().then(() => {
 
     let pcConnection = null;
     const phoneConnections = new Set();
+    const adminDashboardClients = new Set();
+
+    // Broadcast to all admin dashboard clients
+    function broadcastToAdmins(message) {
+        const payload = JSON.stringify(message);
+        adminDashboardClients.forEach(client => {
+            if (client.readyState === WebSocket.OPEN) {
+                client.send(payload);
+            }
+        });
+    }
+
+    // Export broadcast function for use in API endpoints
+    app.locals.broadcastToAdmins = broadcastToAdmins;
 
     wss.on('connection', (ws, req) => {
         console.log('New WebSocket connection from:', req.socket.remoteAddress);
@@ -1403,7 +1460,14 @@ db.initDatabase().then(() => {
             try {
                 const data = JSON.parse(message);
 
-                if (data.type === 'register_pc') {
+                if (data.type === 'register_admin') {
+                    // Admin dashboard connecting
+                    adminDashboardClients.add(ws);
+                    ws.isAdmin = true;
+                    ws.send(JSON.stringify({ type: 'admin_registered' }));
+                    console.log('✅ Admin dashboard connected. Total admins:', adminDashboardClients.size);
+                }
+                else if (data.type === 'register_pc') {
                     // PC connecting with auth pin
                     const AUTH_PIN = await getAuthPin();
                     if (data.authPin === AUTH_PIN) {
@@ -1468,7 +1532,10 @@ db.initDatabase().then(() => {
         });
 
         ws.on('close', () => {
-            if (ws.isPC) {
+            if (ws.isAdmin) {
+                adminDashboardClients.delete(ws);
+                console.log('Admin dashboard disconnected. Remaining admins:', adminDashboardClients.size);
+            } else if (ws.isPC) {
                 console.log('PC disconnected');
                 pcConnection = null;
 
