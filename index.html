@@ -2109,7 +2109,7 @@ h2 {
 
                 <p class="settings-hint">
 
-                    You can also set the <strong>PAYSTACK_SECRET_KEY</strong> environment variable. Set <strong>PUBLIC_URL</strong> (e.g. your ngrok HTTPS URL) so Paystack can redirect back after payment.
+                    You can also set the <strong>PAYSTACK_SECRET_KEY</strong> environment variable. <strong>PUBLIC_URL</strong> (currently https://bicycleridemanager.onrender.com) is used as Paystack's callback URL.
 
                 </p>
 
@@ -2159,8 +2159,8 @@ h2 {
     // ========================================
     // 🌐 CONFIGURATION
     // ========================================
-    // Update this URL when ngrok restarts or changes
-    const NGROK_URL = 'https://philologic-debi-unsophisticatedly.ngrok-free.dev';
+    // Public HTTPS URL of the deployed app (used for the mobile scanner QR code)
+    const PUBLIC_BASE_URL = 'https://bicycleridemanager.onrender.com';
     // ========================================
 
     // Settings stored in database
@@ -2528,8 +2528,11 @@ h2 {
     }
 
     function initializeQRScanner() {
-        // Use ngrok URL for QR code
-        const scannerUrl = `${NGROK_URL}/scanner`;
+        // Use the deployed public URL for the QR code (or current origin when served over HTTPS)
+        const baseUrl = (window.location.protocol === 'https:' && !/^localhost(:\d+)?$|^127\.0\.0\.1(:\d+)?$/.test(window.location.host))
+            ? window.location.origin.replace(/\/$/, '')
+            : PUBLIC_BASE_URL;
+        const scannerUrl = `${baseUrl}/scanner`;
 
         // Generate QR code only once
         if (!qrCodeInstance) {

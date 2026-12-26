@@ -1,10 +1,12 @@
-# 🌐 Ngrok URL Configuration
+# 🌐 Public URL Configuration
+
+> **Production note:** The public URL is now hosted on Render (`https://bicycleridemanager.onrender.com`) and is also configured as `PUBLIC_URL` for Paystack Charge callbacks. Ngrok is no longer required. Historical ngrok instructions below are kept for local tunneling only.
 
 ## ✅ Setup Complete
 
-The QR code now uses your ngrok URL by default:
+The QR code now uses your public URL by default:
 ```
-https://philologic-debi-unsophisticatedly.ngrok-free.dev
+https://bicycleridemanager.onrender.com
 ```
 
 ---
@@ -14,13 +16,13 @@ https://philologic-debi-unsophisticatedly.ngrok-free.dev
 ### QR Code
 When you click "Register with QR Scanner", the QR code contains:
 ```
-https://philologic-debi-unsophisticatedly.ngrok-free.dev/scanner
+https://bicycleridemanager.onrender.com/scanner
 ```
 
 ### Phone Access
 Users can scan the QR or manually type:
 ```
-https://philologic-debi-unsophisticatedly.ngrok-free.dev/scanner
+https://bicycleridemanager.onrender.com/scanner
 ```
 
 ### Benefits
@@ -58,7 +60,7 @@ Ngrok URLs change when:
 **Option 2: Search & Replace**
 
 1. Open `index.html`
-2. Search for: `philologic-debi-unsophisticatedly.ngrok-free.dev`
+2. Search for: `https://bicycleridemanager.onrender.com`
 3. Replace with: `your-new-url.ngrok-free.dev`
 4. Save file
 5. Refresh browser
@@ -85,7 +87,7 @@ Ngrok URLs change when:
 
 ### Your Current Setup
 ```
-URL: https://philologic-debi-unsophisticatedly.ngrok-free.dev
+URL: https://bicycleridemanager.onrender.com
 Port: 3000
 Protocol: HTTPS (secure)
 ```
@@ -118,13 +120,13 @@ Phone
   │
   │ 1. Scan QR or type URL
   ↓
-Ngrok Domain
-(philologic-debi-unsophisticatedly.ngrok-free.dev)
+Public Domain
+(bicycleridemanager.onrender.com)
   │
-  │ 2. Tunnel to local server
+  │ 2. Forward to Node server
   ↓
-Localhost:3000
-(Your PC)
+Node server
+(Render / Localhost:3001)
   │
   │ 3. WebSocket connection
   ↓
@@ -158,7 +160,7 @@ Connected!
 // ========================================
 // 🌐 CONFIGURATION
 // ========================================
-const NGROK_URL = 'https://philologic-debi-unsophisticatedly.ngrok-free.dev';
+const NGROK_URL = 'https://bicycleridemanager.onrender.com';
 // ========================================
 ```
 
@@ -190,7 +192,7 @@ fetch('/api/server-ip')
 Now uses fixed ngrok URL:
 ```javascript
 // NEW WAY (current)
-const NGROK_URL = 'https://philologic-debi-unsophisticatedly.ngrok-free.dev';
+const NGROK_URL = 'https://bicycleridemanager.onrender.com';
 const scannerUrl = `${NGROK_URL}/scanner`;
 // Benefits: Fixed URL, HTTPS enabled, works anywhere
 ```
@@ -226,7 +228,7 @@ const scannerUrl = `${NGROK_URL}/scanner`;
 ### For Staff/Users
 Share this URL with your staff:
 ```
-https://philologic-debi-unsophisticatedly.ngrok-free.dev/scanner
+https://bicycleridemanager.onrender.com/scanner
 ```
 
 They can:
@@ -239,7 +241,7 @@ They can:
 ```
 bit.ly/bike-scanner
 ↓
-https://philologic-debi-unsophisticatedly.ngrok-free.dev/scanner
+https://bicycleridemanager.onrender.com/scanner
 ```
 
 **QR Code Sticker:**
@@ -278,7 +280,7 @@ Fixed forever, no changes needed
 
 **Current URL:**
 ```
-https://philologic-debi-unsophisticatedly.ngrok-free.dev/scanner
+https://bicycleridemanager.onrender.com/scanner
 ```
 
 **PIN:** 9198

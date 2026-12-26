@@ -28,7 +28,7 @@ Alternatively, connect the repo with `render.yaml` (Blueprint), which sets these
 | --- | --- |
 | `DATABASE_URL` | Your Aiven PostgreSQL URL (`postgres://...?sslmode=require`) |
 | `PAYSTACK_SECRET_KEY` | Your Paystack secret key (`sk_live_...` or `sk_test_...`) |
-| `PUBLIC_URL` | Your Render HTTPS URL, e.g. `https://bicycle-ride-manager.onrender.com` |
+| `PUBLIC_URL` | `https://bicycleridemanager.onrender.com` (used as Paystack Charge `callback_url`) |
 | `PAYSTACK_DEFAULT_EMAIL` | `mcokothtechnologies@gmail.com` (optional; this is the default) |
 
 `PORT` is injected automatically by Render — do not set it manually.

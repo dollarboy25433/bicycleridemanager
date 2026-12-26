@@ -18,11 +18,11 @@ The **RECEIPT** button in the table (and in the success modal) prints **Payment 
 Create a `.env` file next to `server.js`:
 ```env
 PAYSTACK_SECRET_KEY=<your-paystack-secret-key>
-PUBLIC_URL=https://philologic-debi-unsophisticatedly.ngrok-free.dev
+PUBLIC_URL=https://bicycleridemanager.onrender.com
 ```
 Then start normally with `node server.js` — no `dotenv` package or extra flags are needed. Supported keys:
 - `PAYSTACK_SECRET_KEY` — takes precedence over the Settings value; Settings will show **Configured (live)** once loaded.
-- `PUBLIC_URL` — public HTTPS base URL used as Paystack's `callback_url` (`<PUBLIC_URL>/payment/callback`). Replace the placeholder with your real ngrok/public URL so Paystack can redirect back after payment.
+- `PUBLIC_URL` — public HTTPS base URL used as Paystack's `callback_url` (`<PUBLIC_URL>/payment/callback`). Currently set to `https://bicycleridemanager.onrender.com` so Paystack redirects back to the Render deployment.
 - `PORT`, `PAYSTACK_DEFAULT_EMAIL` (optional).
 - `PAYSTACK_MOBILE_MONEY_PROVIDER` (optional, defaults to `mpesa`): the charge sends `mobile_money: { phone, provider }` so the customer gets an M-Pesa prompt on their phone. If a ride has no phone number, the charge falls back to Paystack's hosted checkout.
 
