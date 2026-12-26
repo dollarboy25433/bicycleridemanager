@@ -4243,8 +4243,8 @@ h2 {
                     <p class="bookings-section-subtitle">Bicycles reserved ${mode === 'all' ? 'from today onwards' : 'on the selected date'}</p>
                     <div class="bookings-table-wrap">
                         <table class="bookings-table">
-                            <thead><tr><th>Bike No.</th><th>Rider Name</th><th>Date</th><th>Duration</th><th>Status</th><th></th></tr></thead>
-                            <tbody><tr><td colspan="6" class="bookings-empty">No bookings ${mode === 'all' ? 'from today onwards' : 'for this date'}</td></tr></tbody>
+                            <thead><tr><th>Bike No.</th><th>Rider Name</th><th>Phone</th><th>Date</th><th>Duration</th><th>Status</th><th></th></tr></thead>
+                            <tbody><tr><td colspan="7" class="bookings-empty">No bookings ${mode === 'all' ? 'from today onwards' : 'for this date'}</td></tr></tbody>
                         </table>
                     </div>`;
                 console.log('ℹ️ No bookings to display for:', heading);
@@ -4257,7 +4257,7 @@ h2 {
                 <div style="overflow-x: auto;">
                     <table class="bookings-table">
                         <thead>
-                            <tr><th>Bike No.</th><th>Rider Name</th><th>Date</th><th>Duration</th><th>Status</th><th></th></tr>
+                            <tr><th>Bike No.</th><th>Rider Name</th><th>Phone</th><th>Date</th><th>Duration</th><th>Status</th><th></th></tr>
                         </thead>
                         <tbody>
                             ${bookings.map(b => {
@@ -4266,6 +4266,7 @@ h2 {
                                 <tr>
                                     <td><strong>${escapeChartText(String(parseInt(b.bike, 10)).padStart(3, '0'))}</strong></td>
                                     <td>${escapeChartText(b.rider_name)}</td>
+                                    <td>${escapeChartText(b.phone || 'N/A')}</td>
                                     <td>${escapeChartText(b.booking_date)}</td>
                                     <td>${escapeChartText(b.duration_label || `Booked for ${formatBookingDuration(b.duration_hours)}`)}</td>
                                     <td>${isPending
