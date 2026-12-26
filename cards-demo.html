@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stats Cards Demo - Bicycle Ride Manager</title>
+<style>
+* {
+    box-sizing: border-box;
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+body {
+    margin: 0;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    min-height: 100vh;
+    padding: 40px 20px;
+}
+
+.container {
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+h1 {
+    text-align: center;
+    color: white;
+    margin-bottom: 10px;
+    font-size: 36px;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+}
+
+.subtitle {
+    text-align: center;
+    color: rgba(255, 255, 255, 0.9);
+    margin-bottom: 40px;
+    font-size: 18px;
+}
+
+.dashboard {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 25px;
+    margin-bottom: 30px;
+}
+
+.card {
+    background: white;
+    padding: 24px;
+    border-radius: 16px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+    transition: all 0.3s ease;
+    cursor: default;
+    position: relative;
+    overflow: hidden;
+}
+
+.card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, #2563eb, #7c3aed);
+    transform: scaleX(0);
+    transition: transform 0.3s ease;
+}
+
+.card:hover::before {
+    transform: scaleX(1);
+}
+
+.card:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+}
+
+.card-content {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.card-info {
+    flex: 1;
+}
+
+.card h3 {
+    margin: 0 0 12px 0;
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+}
+
+.card p {
+    font-size: 36px;
+    font-weight: 800;
+    margin: 8px 0;
+    background: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.card-icon {
+    width: 70px;
+    height: 70px;
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 32px;
+    flex-shrink: 0;
+    transition: all 0.3s ease;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.card:hover .card-icon {
+    transform: scale(1.15) rotate(5deg);
+}
+
+.card-icon.rides {
+    background: linear-gradient(135deg, #dbeafe 0%, #93c5fd 100%);
+}
+
+.card-icon.active {
+    background: linear-gradient(135deg, #dcfce7 0%, #86efac 100%);
+}
+
+.card-icon.revenue {
+    background: linear-gradient(135deg, #fef3c7 0%, #fcd34d 100%);
+}
+
+.card-icon.customers {
+    background: linear-gradient(135deg, #fce7f3 0%, #f9a8d4 100%);
+}
+
+.card-icon.duration {
+    background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%);
+}
+
+.card-icon.bikes {
+    background: linear-gradient(135deg, #fed7aa 0%, #fdba74 100%);
+}
+
+.card-trend {
+    font-size: 13px;
+    color: #16a34a;
+    font-weight: 700;
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.card-trend.down {
+    color: #dc2626;
+}
+
+.card-trend.neutral {
+    color: #64748b;
+}
+
+@keyframes pulse {
+    0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.85;
+        transform: scale(1.08);
+    }
+}
+
+.card-icon.active {
+    animation: pulse 2.5s ease-in-out infinite;
+}
+
+@keyframes spin {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.spinner {
+    display: inline-block;
+    animation: spin 2s linear infinite;
+}
+
+.back-button {
+    display: block;
+    margin: 30px auto;
+    padding: 16px 32px;
+    background: white;
+    color: #2563eb;
+    border: none;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+    text-decoration: none;
+}
+
+.back-button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+}
+
+@media(max-width: 768px) {
+    .dashboard {
+        grid-template-columns: 1fr;
+    }
+    
+    h1 {
+        font-size: 28px;
+    }
+}
+
+/* Real-time update indicator */
+.update-indicator {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    background: white;
+    padding: 12px 20px;
+    border-radius: 24px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #16a34a;
+}
+
+.pulse-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #16a34a;
+    animation: pulse-dot 2s ease-in-out infinite;
+}
+
+@keyframes pulse-dot {
+    0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.5;
+        transform: scale(1.2);
+    }
+}
+</style>
+</head>
+<body>
+
+<div class="update-indicator">
+    <div class="pulse-dot"></div>
+    <span>Live Demo</span>
+</div>
+
+<div class="container">
+    <h1>✨ Stylish Stats Cards</h1>
+    <p class="subtitle">Beautiful dashboard cards with lucid icons and smooth animations</p>
+    
+    <div class="dashboard">
+        <div class="card">
+            <div class="card-content">
+                <div class="card-info">
+                    <h3>Total Rides</h3>
+                    <p id="totalRides">0</p>
+                    <div class="card-trend">
+                        <span>↗</span>
+                        <span>All time</span>
+                    </div>
+                </div>
+                <div class="card-icon rides">
+                    🚴
+                </div>
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-content">
+                <div class="card-info">
+                    <h3>Active Riders</h3>
+                    <p id="activeRiders">0</p>
+                    <div class="card-trend">
+                        <span>⚡</span>
+                        <span>Right now</span>
+                    </div>
+                </div>
+                <div class="card-icon active">
+                    🔥
+                </div>
+            </div>
+        </div>
+    
+        <div class="card">
+            <div class="card-content">
+                <div class="card-info">
+                    <h3>Total Revenue</h3>
+                    <p id="revenue">Ksh 0</p>
+                    <div class="card-trend">
+                        <span>💰</span>
+                        <span>Earnings</span>
+                    </div>
+                </div>
+                <div class="card-icon revenue">
+                    💵
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-content">
+                <div class="card-info">
+                    <h3>Total Customers</h3>
+                    <p id="totalCustomers">0</p>
+                    <div class="card-trend neutral">
+                        <span>👥</span>
+                        <span>Registered</span>
+                    </div>
+                </div>
+                <div class="card-icon customers">
+                    👤
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-content">
+                <div class="card-info">
+                    <h3>Avg Duration</h3>
+                    <p id="avgDuration">0 min</p>
+                    <div class="card-trend">
+                        <span>⏱️</span>
+                        <span>Per ride</span>
+                    </div>
+                </div>
+                <div class="card-icon duration">
+                    ⌚
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-content">
+                <div class="card-info">
+                    <h3>Available Bikes</h3>
+                    <p id="availableBikes">0</p>
+                    <div class="card-trend">
+                        <span>🔧</span>
+                        <span>Ready to ride</span>
+                    </div>
+                </div>
+                <div class="card-icon bikes">
+                    🚲
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <a href="/" class="back-button">← Back to Main App</a>
+</div>
+
+<script>
+// Simulate live data updates
+function updateStats() {
+    // Fetch real data from API
+    fetch('/api/stats')
+        .then(res => res.json())
+        .then(data => {
+            document.getElementById('totalRides').textContent = data.totalRides || 0;
+            document.getElementById('activeRiders').textContent = data.activeRiders || 0;
+            document.getElementById('revenue').textContent = 'Ksh ' + (data.revenue || 0).toFixed(2);
+        })
+        .catch(() => {
+            // Fallback to random demo data if API fails
+            animateValue('totalRides', 0, 127, 2000);
+            animateValue('activeRiders', 0, 8, 1500);
+            animateValue('totalCustomers', 0, 89, 2000);
+            animateValue('availableBikes', 0, 15, 1500);
+            
+            document.getElementById('avgDuration').textContent = '34 min';
+            document.getElementById('revenue').textContent = 'Ksh ' + (21450).toFixed(2);
+        });
+}
+
+function animateValue(id, start, end, duration) {
+    const element = document.getElementById(id);
+    const range = end - start;
+    const increment = range / (duration / 16);
+    let current = start;
+    
+    const timer = setInterval(() => {
+        current += increment;
+        if (current >= end) {
+            current = end;
+            clearInterval(timer);
+        }
+        element.textContent = Math.floor(current);
+    }, 16);
+}
+
+// Initial update
+updateStats();
+
+// Refresh every 5 seconds
+setInterval(updateStats, 5000);
+
+// Add random micro-animations to make it feel alive
+setInterval(() => {
+    const cards = document.querySelectorAll('.card');
+    const randomCard = cards[Math.floor(Math.random() * cards.length)];
+    randomCard.style.transform = 'translateY(-8px)';
+    setTimeout(() => {
+        randomCard.style.transform = '';
+    }, 300);
+}, 3000);
+</script>
+
+</body>
+</html>

@@ -1,0 +1,301 @@
+/**
+ * Database adapter for Bicycle Ride Manager.
+ *
+ * Uses PostgreSQL when DATABASE_URL (or PGHOST + PGDATABASE) is set in .env,
+ * otherwise falls back to the local SQLite file (bicycle_rides.db).
+ *
+ * Exposes the same async API for both drivers:
+ *   db.all(sql, params) -> Promise<object[]>
+ *   db.get(sql, params) -> Promise<object|null>
+ *   db.run(sql, params) -> Promise<void|object>
+ *   db.close()          -> Promise<void>
+ *   db.driver           -> 'postgres' | 'sqlite'
+ */
+const fs = require('fs');
+const path = require('path');
+const initSqlJs = require('sql.js');
+const { Pool } = require('pg');
+
+const DB_FILE = path.join(__dirname, 'bicycle_rides.db');
+
+let driver = null;
+let pool = null;
+let sqliteDb = null;
+let SQL = null;
+
+function postgresConfigured() {
+    const url = (process.env.DATABASE_URL || '').trim();
+    if (url) return true;
+    return Boolean((process.env.PGHOST || '').trim() && (process.env.PGDATABASE || '').trim());
+}
+
+function pgSslOption() {
+    const explicit = (process.env.PGSSL || '').trim().toLowerCase();
+    if (explicit === 'false' || explicit === 'disable' || explicit === '0') return false;
+    if (explicit === 'true' || explicit === 'require' || explicit === '1') {
+        return { rejectUnauthorized: false };
+    }
+    const url = (process.env.DATABASE_URL || '').trim();
+    if (/sslmode=require/i.test(url)) return { rejectUnauthorized: false };
+    const host = (process.env.PGHOST || '').trim().toLowerCase();
+    if (host && !['localhost', '127.0.0.1', '::1'].includes(host)) {
+        // Most cloud PostgreSQL providers require TLS (often with self-signed certs)
+        return { rejectUnauthorized: false };
+    }
+    return false;
+}
+
+// Convert SQLite-style '?' placeholders to PostgreSQL '$1', '$2', ...
+// Skips '?' characters inside single-quoted SQL string literals.
+function toPgPlaceholders(sql) {
+    let index = 0;
+    return sql.replace(/'(?:[^']|'')*'|\?/g, (match) =>
+        match === '?' ? `$${++index}` : match
+    );
+}
+
+function saveSqlite() {
+    if (!sqliteDb) return;
+    fs.writeFileSync(DB_FILE, Buffer.from(sqliteDb.export()));
+}
+
+function sqliteRows(sql, params = []) {
+    const result = sqliteDb.exec(sql, params);
+    if (!result.length) return [];
+    const { columns, values } = result[0];
+    return values.map(row => {
+        const obj = {};
+        columns.forEach((col, i) => { obj[col] = row[i]; });
+        return obj;
+    });
+}
+
+async function initPostgres() {
+    const options = {
+        ssl: pgSslOption(),
+        max: 10,
+        idleTimeoutMillis: 30000,
+        connectionTimeoutMillis: 10000
+    };
+    const url = (process.env.DATABASE_URL || '').trim();
+    if (url) options.connectionString = url;
+
+    pool = new Pool(options);
+    driver = 'postgres';
+
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS rides (
+            id SERIAL PRIMARY KEY,
+            name TEXT NOT NULL,
+            phone TEXT,
+            national_id TEXT,
+            bike TEXT NOT NULL,
+            "start" BIGINT NOT NULL,
+            "end" BIGINT,
+            payment DOUBLE PRECISION DEFAULT 0,
+            status TEXT DEFAULT 'active',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            email TEXT,
+            payment_method TEXT DEFAULT 'cash',
+            payment_reference TEXT
+        )
+    `);
+
+    await pool.query(`
+        ALTER TABLE rides
+            ADD COLUMN IF NOT EXISTS national_id TEXT,
+            ADD COLUMN IF NOT EXISTS email TEXT,
+            ADD COLUMN IF NOT EXISTS payment_method TEXT DEFAULT 'cash',
+            ADD COLUMN IF NOT EXISTS payment_reference TEXT
+    `);
+    await pool.query("UPDATE rides SET payment_method = 'cash' WHERE payment_method IS NULL");
+    await pool.query("UPDATE rides SET payment_reference = 'CASH-LEGACY-' || id WHERE status = 'completed' AND payment_reference IS NULL");
+
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS settings (
+            "key" TEXT PRIMARY KEY,
+            "value" TEXT NOT NULL
+        )
+    `);
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS bikes (
+            "number" TEXT PRIMARY KEY,
+            status TEXT DEFAULT 'available',
+            note TEXT
+        )
+    `);
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS payments (
+            reference TEXT PRIMARY KEY,
+            ride_id INTEGER NOT NULL,
+            amount DOUBLE PRECISION NOT NULL,
+            currency TEXT DEFAULT 'KES',
+            status TEXT DEFAULT 'pending',
+            method TEXT DEFAULT 'paystack',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            paid_at TIMESTAMP
+        )
+    `);
+
+    await pool.query(`
+        INSERT INTO settings ("key", "value") VALUES ('rate_per_hour', '50'), ('auth_pin', '9198')
+        ON CONFLICT ("key") DO NOTHING
+    `);
+    for (let i = 1; i <= 20; i++) {
+        await pool.query(
+            "INSERT INTO bikes (\"number\", status) VALUES ($1, 'available') ON CONFLICT (\"number\") DO NOTHING",
+            [String(i)]
+        );
+    }
+
+    console.log('Database: PostgreSQL (cloud) connected and ready');
+}
+
+async function initSqlite() {
+    SQL = await initSqlJs();
+    driver = 'sqlite';
+    sqliteDb = fs.existsSync(DB_FILE)
+        ? new SQL.Database(fs.readFileSync(DB_FILE))
+        : new SQL.Database();
+
+    sqliteDb.run(`
+        CREATE TABLE IF NOT EXISTS rides (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            phone TEXT,
+            national_id TEXT,
+            bike TEXT NOT NULL,
+            "start" INTEGER NOT NULL,
+            "end" INTEGER,
+            payment REAL DEFAULT 0,
+            status TEXT DEFAULT 'active',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            email TEXT,
+            payment_method TEXT DEFAULT 'cash',
+            payment_reference TEXT
+        )
+    `);
+
+    // Migration: add newer columns to existing SQLite databases
+    try {
+        const tableInfo = sqliteDb.exec("PRAGMA table_info(rides)");
+        const existingCols = (tableInfo[0]?.values || []).map(col => col[1]);
+        const migrations = [
+            ['national_id', 'TEXT'],
+            ['email', 'TEXT'],
+            ['payment_method', "TEXT DEFAULT 'cash'"],
+            ['payment_reference', 'TEXT']
+        ];
+        for (const [col, definition] of migrations) {
+            if (!existingCols.includes(col)) {
+                console.log(`Migrating database: Adding ${col} column...`);
+                sqliteDb.run(`ALTER TABLE rides ADD COLUMN "${col}" ${definition}`);
+            }
+        }
+        sqliteDb.run("UPDATE rides SET payment_method = 'cash' WHERE payment_method IS NULL");
+        sqliteDb.run("UPDATE rides SET payment_reference = 'CASH-LEGACY-' || id WHERE status = 'completed' AND payment_reference IS NULL");
+    } catch (error) {
+        console.error('Migration error:', error);
+    }
+
+    sqliteDb.run(`
+        CREATE TABLE IF NOT EXISTS settings (
+            "key" TEXT PRIMARY KEY,
+            "value" TEXT NOT NULL
+        )
+    `);
+    sqliteDb.run(`
+        CREATE TABLE IF NOT EXISTS bikes (
+            "number" TEXT PRIMARY KEY,
+            status TEXT DEFAULT 'available',
+            note TEXT
+        )
+    `);
+    sqliteDb.run(`
+        CREATE TABLE IF NOT EXISTS payments (
+            reference TEXT PRIMARY KEY,
+            ride_id INTEGER NOT NULL,
+            amount REAL NOT NULL,
+            currency TEXT DEFAULT 'KES',
+            status TEXT DEFAULT 'pending',
+            method TEXT DEFAULT 'paystack',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            paid_at DATETIME
+        )
+    `);
+
+    sqliteDb.run("INSERT OR IGNORE INTO settings (\"key\", \"value\") VALUES ('rate_per_hour', '50')");
+    sqliteDb.run("INSERT OR IGNORE INTO settings (\"key\", \"value\") VALUES ('auth_pin', '9198')");
+
+    const bikesCheck = sqliteDb.exec("SELECT COUNT(*) as count FROM bikes");
+    if (bikesCheck[0].values[0][0] === 0) {
+        for (let i = 1; i <= 20; i++) {
+            sqliteDb.run("INSERT INTO bikes (\"number\", status) VALUES (?, 'available')", [String(i)]);
+        }
+    }
+
+    saveSqlite();
+    console.log(`Database: SQLite (${DB_FILE})`);
+}
+
+async function initDatabase() {
+    if (driver) return driver;
+    if (postgresConfigured()) {
+        try {
+            await initPostgres();
+        } catch (error) {
+            console.error('PostgreSQL connection failed:', error.message);
+            if ((process.env.DB_FALLBACK_SQLITE || '').trim() === 'true') {
+                console.warn('DB_FALLBACK_SQLITE=true: falling back to local SQLite');
+                await initSqlite();
+            } else {
+                throw error;
+            }
+        }
+    } else {
+        await initSqlite();
+    }
+    return driver;
+}
+
+async function all(sql, params = []) {
+    if (driver === 'postgres') {
+        const result = await pool.query(toPgPlaceholders(sql), params);
+        return result.rows;
+    }
+    return sqliteRows(sql, params);
+}
+
+async function get(sql, params = []) {
+    const rows = await all(sql, params);
+    return rows.length > 0 ? rows[0] : null;
+}
+
+async function run(sql, params = []) {
+    if (driver === 'postgres') {
+        const result = await pool.query(toPgPlaceholders(sql), params);
+        return result;
+    }
+    sqliteDb.run(sql, params);
+    saveSqlite();
+    return { rowCount: sqliteDb.getRowsModified() };
+}
+
+async function close() {
+    if (pool) await pool.end();
+    if (sqliteDb) { saveSqlite(); sqliteDb.close(); }
+    pool = null;
+    sqliteDb = null;
+    driver = null;
+}
+
+module.exports = {
+    initDatabase,
+    all,
+    get,
+    run,
+    close,
+    DB_FILE,
+    postgresConfigured,
+    get driver() { return driver; }
+};

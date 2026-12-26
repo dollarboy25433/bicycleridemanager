@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>QR Scanner - Bicycle Manager</title>
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+}
+
+body {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.header {
+    background: rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(10px);
+    padding: 20px;
+    color: white;
+    text-align: center;
+    box-shadow: 0 2px 20px rgba(0, 0, 0, 0.1);
+}
+
+.header h1 {
+    font-size: 24px;
+    margin-bottom: 5px;
+}
+
+.header p {
+    font-size: 14px;
+    opacity: 0.9;
+}
+
+.container {
+    flex: 1;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.status-card {
+    background: white;
+    border-radius: 20px;
+    padding: 30px;
+    max-width: 400px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+}
+
+.status-icon {
+    font-size: 60px;
+    margin-bottom: 20px;
+}
+
+.status-text {
+    font-size: 18px;
+    color: #475569;
+    margin-bottom: 10px;
+    font-weight: 600;
+}
+
+.status-detail {
+    font-size: 14px;
+    color: #94a3b8;
+    margin-bottom: 20px;
+}
+
+.session-input {
+    width: 100%;
+    padding: 15px;
+    border: 2px solid #e2e8f0;
+    border-radius: 12px;
+    font-size: 24px;
+    text-align: center;
+    margin-bottom: 15px;
+    letter-spacing: 8px;
+    font-weight: bold;
+    font-family: 'Courier New', monospace;
+}
+
+.session-input:focus {
+    outline: none;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.btn {
+    width: 100%;
+    padding: 15px;
+    border: none;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    margin-bottom: 10px;
+}
+
+.btn-primary {
+    background: #2563eb;
+    color: white;
+}
+
+.btn-primary:hover {
+    background: #1d4ed8;
+    transform: translateY(-2px);
+}
+
+.btn-success {
+    background: #16a34a;
+    color: white;
+}
+
+.btn-success:hover {
+    background: #15803d;
+    transform: translateY(-2px);
+}
+
+.btn-secondary {
+    background: #f1f5f9;
+    color: #475569;
+}
+
+.btn-secondary:hover {
+    background: #e2e8f0;
+}
+
+#scanArea {
+    display: none;
+    width: 100%;
+    max-width: 400px;
+    margin-top: 20px;
+    background: #000; /* Black background for camera */
+    padding: 10px;
+    border-radius: 12px;
+}
+
+#video {
+    width: 100%;
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+    background: #000; /* Black background while loading */
+    display: block;
+}
+
+.capture-controls {
+    display: flex;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.capture-controls .btn {
+    flex: 1;
+    margin: 0;
+}
+
+.scan-status {
+    background: rgba(37, 99, 235, 0.1);
+    color: #2563eb;
+    padding: 8px 15px;
+    border-radius: 8px;
+    margin-top: 10px;
+    font-size: 13px;
+    text-align: center;
+}
+
+.scan-overlay {
+    position: relative;
+    background: #000;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.scan-frame {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    border: 3px solid #22c55e;
+    border-radius: 12px;
+    pointer-events: none;
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5);
+}
+
+.processing-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.7);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 16px;
+    border-radius: 12px;
+}
+
+.spinner {
+    border: 3px solid rgba(255, 255, 255, 0.3);
+    border-top-color: white;
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    animation: spin 1s linear infinite;
+    margin-bottom: 10px;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+.manual-input {
+    margin-top: 20px;
+    display: none;
+}
+
+.manual-input input,
+.manual-input textarea {
+    width: 100%;
+    padding: 12px;
+    margin-bottom: 10px;
+    border: 2px solid #e2e8f0;
+    border-radius: 8px;
+    font-size: 14px;
+}
+
+.manual-input textarea {
+    min-height: 100px;
+    font-family: monospace;
+}
+
+.connected {
+    background: #dcfce7;
+    color: #15803d;
+    padding: 10px 20px;
+    border-radius: 20px;
+    display: inline-block;
+    margin-bottom: 20px;
+    font-weight: 600;
+}
+
+.error {
+    background: #fee2e2;
+    color: #dc2626;
+    padding: 10px 20px;
+    border-radius: 8px;
+    margin-top: 10px;
+    font-size: 14px;
+}
+
+.success {
+    background: #dcfce7;
+    color: #15803d;
+    padding: 10px 20px;
+    border-radius: 8px;
+    margin-top: 10px;
+    font-size: 14px;
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+    <h1>📱 Mobile QR Scanner</h1>
+    <p>Scan school IDs to auto-fill registration</p>
+</div>
+
+<div class="container">
+    <div class="status-card">
+        <div id="connectionStatus">
+            <div class="status-icon">🔑</div>
+            <div class="status-text">Enter 4-Digit PIN</div>
+            <div class="status-detail">Enter authentication PIN to connect</div>
+            <input type="tel" id="pinInput" class="session-input" placeholder="••••" maxlength="4" inputmode="numeric" pattern="[0-9]{4}" autocomplete="off">
+            <button class="btn btn-primary" onclick="connectToPC()">Connect</button>
+        </div>
+
+        <div id="scannerStatus" style="display: none;">
+            <div class="connected">✓ Connected to PC</div>
+            <div class="status-icon">📷</div>
+            <div class="status-text">Ready to Scan</div>
+            <div class="status-detail">Scan QR code on school ID</div>
+            <button class="btn btn-success" onclick="startScanning()">Start Camera</button>
+            <button class="btn btn-secondary" onclick="showManualInput()">Manual Entry</button>
+            <button class="btn btn-secondary" onclick="disconnect()">Disconnect</button>
+        </div>
+
+        <div id="scanArea">
+            <div class="scan-overlay">
+                <video id="video" autoplay playsinline></video>
+                <div class="scan-frame"></div>
+                <div class="processing-overlay" id="processingOverlay">
+                    <div style="text-align: center;">
+                        <div class="spinner"></div>
+                        <div id="processingText">Processing...</div>
+                    </div>
+                </div>
+            </div>
+            <div class="scan-status" id="scanStatus">Position ID card within frame</div>
+            <div class="capture-controls">
+                <button class="btn btn-success" onclick="manualCapture()">📸 Capture Now</button>
+                <button class="btn btn-secondary" onclick="stopScanning()">Stop Camera</button>
+            </div>
+        </div>
+
+        <div class="manual-input" id="manualInput">
+            <h3 style="margin-bottom: 15px; color: #1e293b;">Manual Entry</h3>
+            <input type="text" id="manualName" placeholder="Name">
+            <input type="text" id="manualNationalId" placeholder="National ID (Optional)">
+            <input type="tel" id="manualPhone" placeholder="Phone (07XXXXXXXX)">
+            <button class="btn btn-success" onclick="sendManualData()">Send to PC</button>
+            <button class="btn btn-secondary" onclick="hideManualInput()">Cancel</button>
+        </div>
+
+        <div id="messageArea"></div>
+    </div>
+</div>
+
+<script src="https://unpkg.com/jsqr@1.4.0/dist/jsQR.js"></script>
+<script>
+// Debug: Confirm script is loading
+console.log('Scanner script loaded');
+
+let ws = null;
+let videoStream = null;
+let scanning = false;
+let reconnectAttempts = 0;
+const MAX_RECONNECT_ATTEMPTS = 5;
+let lastCaptureTime = 0;
+const AUTO_CAPTURE_INTERVAL = 3000; // Try to capture every 3 seconds
+let isProcessing = false;
+let frameCheckCount = 0;
+const REQUIRED_STABLE_FRAMES = 3; // Need 3 consecutive frames with content before auto-capture
+
+// Auto-load page - wait for user to enter PIN
+window.onload = function() {
+    console.log('Page loaded, initializing...');
+    
+    // Focus on PIN input
+    const pinInput = document.getElementById('pinInput');
+    if (pinInput) {
+        pinInput.focus();
+        
+        // Allow Enter key to submit
+        pinInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                connectToPC();
+            }
+        });
+        
+        // Auto-submit when 4 digits entered
+        pinInput.addEventListener('input', function(e) {
+            // Only allow digits
+            this.value = this.value.replace(/[^0-9]/g, '');
+            
+            // Auto-connect when 4 digits entered
+            if (this.value.length === 4) {
+                setTimeout(() => {
+                    connectToPC();
+                }, 300); // Small delay for better UX
+            }
+        });
+    }
+};
+
+// Make connectToPC global
+window.connectToPC = function() {
+    const pinInput = document.getElementById('pinInput');
+    const authPin = pinInput.value.trim();
+    
+    // Validate 4-digit numeric PIN
+    if (!authPin || authPin.length !== 4) {
+        showMessage('Please enter a 4-digit PIN', 'error');
+        return;
+    }
+    
+    if (!/^\d{4}$/.test(authPin)) {
+        showMessage('PIN must be 4 digits (numbers only)', 'error');
+        return;
+    }
+    
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${protocol}//${window.location.host}`;
+    
+    document.getElementById('connectionStatus').querySelector('.status-text').textContent = 'Connecting...';
+    document.getElementById('connectionStatus').querySelector('.status-detail').textContent = 'Please wait...';
+    
+    ws = new WebSocket(wsUrl);
+    
+    ws.onopen = () => {
+        // Register as phone with AUTH PIN
+        ws.send(JSON.stringify({
+            type: 'register_phone',
+            authPin: authPin
+        }));
+        reconnectAttempts = 0;
+    };
+    
+    ws.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        
+        if (data.type === 'connected') {
+            document.getElementById('connectionStatus').style.display = 'none';
+            document.getElementById('scannerStatus').style.display = 'block';
+            showMessage('✅ Connected successfully!', 'success');
+            
+            if (!data.hasPCConnection) {
+                showMessage('⏳ Waiting for PC to open the app...', 'error');
+            }
+        }
+        else if (data.type === 'pc_connected') {
+            showMessage('✅ PC is now online!', 'success');
+        }
+        else if (data.type === 'error') {
+            showMessage(data.message, 'error');
+            document.getElementById('connectionStatus').querySelector('.status-text').textContent = 'Authentication Failed';
+            document.getElementById('connectionStatus').querySelector('.status-detail').innerHTML = 
+                `<span style="color: #dc2626;">${data.message}</span>`;
+        }
+        else if (data.type === 'pc_disconnected') {
+            showMessage('PC disconnected', 'error');
+        }
+        else if (data.type === 'data_sent') {
+            showMessage('✅ Data sent successfully!', 'success');
+        }
+    };
+    
+    ws.onerror = () => {
+        showMessage('Connection failed. Check your network.', 'error');
+        document.getElementById('connectionStatus').querySelector('.status-text').textContent = 'Connection Error';
+        document.getElementById('connectionStatus').querySelector('.status-detail').textContent = 'Please try again';
+    };
+    
+    ws.onclose = () => {
+        document.getElementById('connectionStatus').style.display = 'block';
+        document.getElementById('scannerStatus').style.display = 'none';
+        
+        // Don't auto-reconnect - require user to re-enter PIN
+        if (reconnectAttempts === 0) {
+            showMessage('Connection closed. Please reconnect.', 'error');
+            document.getElementById('connectionStatus').querySelector('.status-text').textContent = 'Disconnected';
+            document.getElementById('connectionStatus').querySelector('.status-detail').textContent = 'Enter PIN to reconnect';
+        }
+    };
+};
+
+window.startScanning = function() {
+    document.getElementById('scanArea').style.display = 'block';
+    document.getElementById('manualInput').style.display = 'none';
+    scanning = true;
+    
+    // Check if getUserMedia is available
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        scanning = false;
+        document.getElementById('scanArea').style.display = 'none';
+        showMessage('❌ Camera not supported. This feature requires:\n\n• HTTPS connection (secure)\n• Modern browser (Chrome, Firefox, Safari)\n• Camera permissions\n\nPlease use Manual Entry instead.', 'error');
+        return;
+    }
+    
+    // Direct camera request - this WILL trigger browser permission prompt
+    navigator.mediaDevices.getUserMedia({
+        video: { 
+            facingMode: 'environment', // Back camera
+            width: { min: 640, ideal: 1280 },
+            height: { min: 480, ideal: 720 }
+        }
+    })
+    .then(stream => {
+        videoStream = stream;
+        const video = document.getElementById('video');
+        video.srcObject = stream;
+        video.setAttribute('playsinline', true); // Important for iOS
+        video.setAttribute('autoplay', true);
+        
+        // Wait for video to load
+        video.addEventListener('loadedmetadata', () => {
+            video.play()
+                .then(() => {
+                    showMessage('✅ Camera ready! Point at QR code', 'success');
+                    requestAnimationFrame(scanQRCode);
+                })
+                .catch(err => {
+                    console.error('Play error:', err);
+                    showMessage('Failed to start video: ' + err.message, 'error');
+                    stopScanning();
+                });
+        });
+    })
+    .catch(err => {
+        console.error('Camera error:', err);
+        scanning = false;
+        document.getElementById('scanArea').style.display = 'none';
+        
+        let errorMsg = '';
+        if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+            errorMsg = '❌ Camera permission denied. Please:\n1. Click "Allow" when browser asks\n2. Or enable camera in browser settings';
+        } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+            errorMsg = '❌ No camera found on this device. Use Manual Entry instead.';
+        } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
+            errorMsg = '❌ Camera is being used by another app. Please close it and try again.';
+        } else if (err.name === 'OverconstrainedError') {
+            errorMsg = '❌ Camera constraints not supported. Trying again...';
+            // Retry with simpler constraints
+            setTimeout(() => {
+                navigator.mediaDevices.getUserMedia({ video: true })
+                    .then(stream => {
+                        videoStream = stream;
+                        document.getElementById('video').srcObject = stream;
+                        document.getElementById('scanArea').style.display = 'block';
+                        scanning = true;
+                        requestAnimationFrame(scanQRCode);
+                    })
+                    .catch(() => {
+                        showMessage('❌ Camera not available. Use Manual Entry.', 'error');
+                    });
+            }, 1000);
+            return;
+        } else {
+            errorMsg = '❌ Camera error: ' + err.message + '\n\nUse Manual Entry instead.';
+        }
+        
+        showMessage(errorMsg, 'error');
+    });
+};
+
+window.scanQRCode = function() {
+    if (!scanning) return;
+    
+    const video = document.getElementById('video');
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    
+    if (canvas.width > 0 && canvas.height > 0) {
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+        const code = jsQR(imageData.data, imageData.width, imageData.height);
+        
+        if (code) {
+            try {
+                const data = JSON.parse(code.data);
+                sendScanData(data);
+                stopScanning();
+                return;
+            } catch (e) {
+                // Not valid JSON, try next frame
+            }
+        }
+        
+        // Check if ID card is in frame before auto-capturing
+        const now = Date.now();
+        if (!isProcessing && now - lastCaptureTime > AUTO_CAPTURE_INTERVAL) {
+            if (isIDInFrame(canvas)) {
+                frameCheckCount++;
+                if (frameCheckCount >= REQUIRED_STABLE_FRAMES) {
+                    lastCaptureTime = now;
+                    frameCheckCount = 0;
+                    updateScanStatus('📄 ID detected! Capturing...', '#22c55e');
+                    performOCR(canvas);
+                    return;
+                } else {
+                    updateScanStatus('📄 Hold steady... (' + frameCheckCount + '/' + REQUIRED_STABLE_FRAMES + ')', '#f59e0b');
+                }
+            } else {
+                frameCheckCount = 0;
+                updateScanStatus('📱 Position your ID card within the green frame', '#94a3b8');
+            }
+        }
+    }
+    
+    requestAnimationFrame(scanQRCode);
+};
+
+function isIDInFrame(canvas) {
+    const context = canvas.getContext('2d');
+    const width = canvas.width;
+    const height = canvas.height;
+    
+    // Sample the center region (where the green frame is)
+    const centerX = width / 2;
+    const centerY = height / 2;
+    const sampleWidth = width * 0.6;
+    const sampleHeight = height * 0.6;
+    const startX = centerX - sampleWidth / 2;
+    const startY = centerY - sampleHeight / 2;
+    
+    const imageData = context.getImageData(startX, startY, sampleWidth, sampleHeight);
+    const data = imageData.data;
+    
+    // Calculate average brightness and variance
+    let totalBrightness = 0;
+    let edgeCount = 0;
+    
+    for (let i = 0; i < data.length; i += 4) {
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+        const brightness = (r + g + b) / 3;
+        totalBrightness += brightness;
+        
+        // Simple edge detection - check if adjacent pixels differ significantly
+        if (i < data.length - 4) {
+            const nextR = data[i + 4];
+            const nextG = data[i + 5];
+            const nextB = data[i + 6];
+            const diff = Math.abs(r - nextR) + Math.abs(g - nextG) + Math.abs(b - nextB);
+            if (diff > 50) edgeCount++;
+        }
+    }
+    
+    const avgBrightness = totalBrightness / (data.length / 4);
+    const edgeDensity = edgeCount / (data.length / 4);
+    
+    // ID card should have:
+    // 1. Moderate brightness (not too dark, not pure white/empty)
+    // 2. Good edge density (text, borders, photos)
+    const hasGoodBrightness = avgBrightness > 50 && avgBrightness < 220;
+    const hasGoodEdges = edgeDensity > 0.05; // At least 5% edge pixels
+    
+    return hasGoodBrightness && hasGoodEdges;
+}
+
+function updateScanStatus(message, color = '#2563eb') {
+    const statusElement = document.getElementById('scanStatus');
+    if (statusElement) {
+        statusElement.textContent = message;
+        statusElement.style.color = color;
+    }
+}
+
+window.manualCapture = function() {
+    if (!scanning || isProcessing) return;
+    
+    const video = document.getElementById('video');
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    
+    // Manual capture bypasses the frame check
+    updateScanStatus('📸 Capturing...', '#22c55e');
+    performOCR(canvas);
+};
+
+function preprocessImage(canvas) {
+    // Create a new canvas for preprocessing
+    const tempCanvas = document.createElement('canvas');
+    const ctx = tempCanvas.getContext('2d');
+    
+    tempCanvas.width = canvas.width;
+    tempCanvas.height = canvas.height;
+    
+    // Draw original image
+    ctx.drawImage(canvas, 0, 0);
+    
+    // Get image data
+    const imageData = ctx.getImageData(0, 0, tempCanvas.width, tempCanvas.height);
+    const data = imageData.data;
+    
+    // Apply grayscale and contrast enhancement
+    for (let i = 0; i < data.length; i += 4) {
+        // Convert to grayscale
+        const avg = (data[i] + data[i + 1] + data[i + 2]) / 3;
+        
+        // Increase contrast (make darks darker, lights lighter)
+        let value = avg;
+        if (value < 128) {
+            value = value * 0.7; // Darken
+        } else {
+            value = 255 - ((255 - value) * 0.7); // Lighten
+        }
+        
+        // Apply threshold to make text more crisp
+        value = value < 140 ? 0 : 255;
+        
+        data[i] = value;     // Red
+        data[i + 1] = value; // Green
+        data[i + 2] = value; // Blue
+        // Alpha stays the same
+    }
+    
+    // Put processed image back
+    ctx.putImageData(imageData, 0, 0);
+    
+    return tempCanvas;
+}
+
+async function performOCR(canvas) {
+    if (isProcessing) return;
+    
+    isProcessing = true;
+    frameCheckCount = 0; // Reset counter
+    const overlay = document.getElementById('processingOverlay');
+    const processingText = document.getElementById('processingText');
+    
+    overlay.style.display = 'flex';
+    updateScanStatus('🔍 Reading ID card...', '#2563eb');
+    processingText.textContent = 'Sending to OCR service...';
+    
+    try {
+        // Convert canvas to base64
+        const imageData = canvas.toDataURL('image/jpeg', 0.95);
+        
+        processingText.textContent = 'Processing with AI...';
+        
+        // Send to Python OCR service
+        const response = await fetch('/api/ocr', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ image: imageData })
+        });
+        
+        if (!response.ok) {
+            throw new Error('OCR service request failed');
+        }
+        
+        const result = await response.json();
+        
+        console.log('OCR Result:', result);
+        
+        if (!result.success) {
+            throw new Error(result.error || 'OCR processing failed');
+        }
+        
+        const extractedData = result.data;
+        
+        if (extractedData.name || extractedData.phone || extractedData.national_id) {
+            updateScanStatus('✅ ID card read successfully!', '#22c55e');
+            sendScanData(extractedData);
+            setTimeout(() => {
+                stopScanning();
+            }, 1000);
+        } else {
+            updateScanStatus('❌ No data found. Try repositioning or manual capture', '#dc2626');
+            overlay.style.display = 'none';
+            isProcessing = false;
+        }
+        
+    } catch (error) {
+        console.error('OCR Error:', error);
+        updateScanStatus('❌ Failed to read. Try manual capture', '#dc2626');
+        overlay.style.display = 'none';
+        isProcessing = false;
+    }
+}
+
+function extractIDInfo(text) {
+    const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+    const data = {
+        name: '',
+        national_id: '',
+        phone: ''
+    };
+    
+    console.log('OCR Raw Text:', text);
+    console.log('Lines:', lines);
+    
+    // Join all text for better pattern matching
+    const fullText = text.replace(/\n/g, ' ');
+    
+    // Extract Name (looks for "Name:" followed by text)
+    if (!data.name) {
+        // Try "Name:" pattern
+        let nameMatch = fullText.match(/Name:\s*([A-Z][A-Z\s]+?)(?=\s+Reg\.|Phone|Course|$)/i);
+        if (nameMatch) {
+            data.name = nameMatch[1].trim();
+        } else {
+            // Look for capitalized full names (2-4 words)
+            for (let line of lines) {
+                if (/^[A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,3}$/.test(line)) {
+                    data.name = line;
+                    break;
+                }
+            }
+        }
+    }
+    
+    // Extract Registration Number (Reg. No: EN201/3096/2023 format)
+    if (!data.national_id) {
+        // Try "Reg. No:" or "Reg No:" pattern
+        let regMatch = fullText.match(/Reg\.?\s*No:?\s*([A-Z]{2}\d{3,4}\/\d{3,5}\/\d{4})/i);
+        if (!regMatch) {
+            // Try standalone registration number pattern
+            regMatch = fullText.match(/([A-Z]{2}\d{3,4}\/\d{3,5}\/\d{4})/);
+        }
+        if (regMatch) {
+            data.national_id = regMatch[1];
+        } else {
+            // Fallback: look for ID/REG patterns
+            const idMatch = fullText.match(/(?:ID|REG|NO|NATIONAL)[\s:]*([A-Z0-9\-\/]+)/i);
+            if (idMatch) {
+                data.national_id = idMatch[1];
+            }
+        }
+    }
+    
+    // Extract Phone Number (Kenyan format: 0712345678 or +254712345678)
+    if (!data.phone) {
+        // Try "Phone No:" pattern first
+        let phoneMatch = fullText.match(/Phone\s*No:?\s*((?:\+?254|0)[17]\d{8})/i);
+        if (!phoneMatch) {
+            // Try standalone Kenyan phone pattern
+            phoneMatch = fullText.match(/((?:\+?254|0)[17]\d{8})/);
+        }
+        if (phoneMatch) {
+            data.phone = phoneMatch[1];
+        }
+    }
+    
+    console.log('Extracted Data:', data);
+    return data;
+}
+
+window.stopScanning = function() {
+    scanning = false;
+    isProcessing = false;
+    frameCheckCount = 0;
+    if (videoStream) {
+        videoStream.getTracks().forEach(track => track.stop());
+        videoStream = null;
+    }
+    document.getElementById('scanArea').style.display = 'none';
+    document.getElementById('processingOverlay').style.display = 'none';
+    updateScanStatus('Position ID card within frame', '#2563eb');
+};
+
+window.showManualInput = function() {
+    stopScanning();
+    document.getElementById('manualInput').style.display = 'block';
+};
+
+window.hideManualInput = function() {
+    document.getElementById('manualInput').style.display = 'none';
+};
+
+window.sendManualData = function() {
+    const data = {
+        name: document.getElementById('manualName').value,
+        national_id: document.getElementById('manualNationalId').value,
+        phone: document.getElementById('manualPhone').value
+    };
+    
+    if (!data.name || !data.phone) {
+        showMessage('Name and phone are required', 'error');
+        return;
+    }
+    
+    sendScanData(data);
+};
+
+window.sendScanData = function(data) {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({
+            type: 'scan_data',
+            data: data
+        }));
+        hideManualInput();
+        
+        // Clear manual input fields
+        document.getElementById('manualName').value = '';
+        document.getElementById('manualNationalId').value = '';
+        document.getElementById('manualPhone').value = '';
+    } else {
+        showMessage('Not connected to server. Reconnecting...', 'error');
+        connectToPC();
+    }
+};
+
+window.disconnect = function() {
+    stopScanning();
+    if (ws) {
+        ws.close();
+        ws = null;
+    }
+    
+    reconnectAttempts = 0; // Reset counter
+    
+    document.getElementById('connectionStatus').style.display = 'block';
+    document.getElementById('scannerStatus').style.display = 'none';
+    document.getElementById('connectionStatus').querySelector('.status-text').textContent = 'Enter 4-Digit PIN';
+    document.getElementById('connectionStatus').querySelector('.status-detail').textContent = 'Enter authentication PIN to connect';
+    document.getElementById('pinInput').value = '';
+    document.getElementById('pinInput').focus();
+    showMessage('Disconnected. Enter PIN to reconnect.', 'error');
+};
+
+window.showMessage = function(message, type) {
+    const messageArea = document.getElementById('messageArea');
+    messageArea.innerHTML = `<div class="${type}">${message}</div>`;
+    setTimeout(() => {
+        messageArea.innerHTML = '';
+    }, 3000);
+};
+</script>
+
+</body>
+</html>
