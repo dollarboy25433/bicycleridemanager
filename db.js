@@ -18,6 +18,32 @@ const { Pool } = require('pg');
 
 const DB_FILE = path.join(__dirname, 'bicycle_rides.db');
 
+// Load .env when this module is used standalone (real env vars take precedence)
+(function loadEnvFile() {
+    const envPath = path.join(__dirname, '.env');
+    if (!fs.existsSync(envPath)) return;
+    const content = fs.readFileSync(envPath, 'utf8').replace(/^\uFEFF/, '');
+    for (const rawLine of content.split(/\r?\n/)) {
+        let line = rawLine.trim();
+        if (!line || line.startsWith('#')) continue;
+        if (line.startsWith('export ')) line = line.slice(7).trim();
+        const eq = line.indexOf('=');
+        if (eq <= 0) continue;
+        const key = line.slice(0, eq).trim();
+        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue;
+        let value = line.slice(eq + 1).trim();
+        if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+            const quote = value[0];
+            value = value.slice(1, -1);
+            if (quote === '"') value = value.replace(/\\n/g, '\n');
+        } else {
+            const commentIndex = value.indexOf(' #');
+            if (commentIndex !== -1) value = value.slice(0, commentIndex).trim();
+        }
+        if (process.env[key] === undefined) process.env[key] = value;
+    }
+})();
+
 let driver = null;
 let pool = null;
 let sqliteDb = null;
@@ -78,7 +104,17 @@ async function initPostgres() {
         connectionTimeoutMillis: 10000
     };
     const url = (process.env.DATABASE_URL || '').trim();
-    if (url) options.connectionString = url;
+    if (url) {
+        // Strip sslmode from the URL so pg-connection-string doesn't override
+        // our explicit ssl option with verify-full semantics.
+        try {
+            const parsed = new URL(url);
+            parsed.searchParams.delete('sslmode');
+            options.connectionString = parsed.toString();
+        } catch {
+            options.connectionString = url.replace(/([?&])sslmode=[^&]*&?/i, '$1').replace(/[?&]$/, '');
+        }
+    }
 
     pool = new Pool(options);
     driver = 'postgres';
