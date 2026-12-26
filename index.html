@@ -1249,6 +1249,7 @@ h2 {
 }
 
 .bookings-today-btn:hover { background: #dbeafe; border-color: #93c5fd; color: #1d4ed8; }
+.bookings-today-btn.active { background: #2563eb; border-color: #2563eb; color: white; }
 
 .bookings-section-title { margin: 0 0 4px; font-size: 17px; font-weight: 800; color: #0f172a; }
 .bookings-section-subtitle { margin: 0 0 14px; font-size: 13px; color: #64748b; }
@@ -2223,6 +2224,7 @@ h2 {
                 <label for="bookingsDateFilter">Show bookings for</label>
                 <input type="date" id="bookingsDateFilter">
                 <button type="button" class="bookings-today-btn" id="bookingsTodayBtn">Today</button>
+                <button type="button" class="bookings-today-btn" id="bookingsAllBtn">All</button>
             </div>
             <div id="bookingsTableWrap">
                 <div class="bookings-empty">Loading bookings...</div>
@@ -3926,18 +3928,51 @@ h2 {
         document.getElementById('bookingsOverlay').style.display = 'none';
     }
 
-    async function loadBookings() {
+    // Track current bookings view mode
+    let currentBookingsMode = 'date';
+
+    async function loadBookings(mode = 'date') {
+        currentBookingsMode = mode;
         const wrap = document.getElementById('bookingsTableWrap');
         const dateFilter = document.getElementById('bookingsDateFilter');
-        const selectedDate = dateFilter.value || bookingLocalDateString();
-        const heading = selectedDate === bookingLocalDateString() ? 'Today' : selectedDate;
+        const todayBtn = document.getElementById('bookingsTodayBtn');
+        const allBtn = document.getElementById('bookingsAllBtn');
+        
+        let selectedDate, heading, url;
+        
+        if (mode === 'all') {
+            // Show all active bookings from today onwards
+            selectedDate = null;
+            heading = 'All Active Bookings (Today Onwards)';
+            url = '/api/bookings';
+            dateFilter.value = '';
+            todayBtn.classList.remove('active');
+            allBtn.classList.add('active');
+        } else {
+            // Show bookings for a specific date
+            selectedDate = dateFilter.value || bookingLocalDateString();
+            heading = selectedDate === bookingLocalDateString() ? 'Today' : selectedDate;
+            url = `/api/bookings?date=${encodeURIComponent(selectedDate)}`;
+            allBtn.classList.remove('active');
+            if (selectedDate === bookingLocalDateString()) {
+                todayBtn.classList.add('active');
+            } else {
+                todayBtn.classList.remove('active');
+            }
+        }
+        
         wrap.innerHTML = '<div class="bookings-empty">Loading bookings...</div>';
         try {
-            const url = `/api/bookings?date=${encodeURIComponent(selectedDate)}`;
             const res = await adminFetch(url);
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Failed to load bookings');
-            const bookings = Array.isArray(data) ? data : [];
+            let bookings = Array.isArray(data) ? data : [];
+
+            // Filter for "all" mode: only show bookings from today onwards
+            if (mode === 'all') {
+                const today = bookingLocalDateString();
+                bookings = bookings.filter(b => b.booking_date >= today);
+            }
 
             const allRes = await adminFetch('/api/bookings');
             const allBookings = allRes.ok ? await allRes.json() : [];
@@ -3952,11 +3987,11 @@ h2 {
             if (!bookings.length) {
                 wrap.innerHTML = `
                     <h4 class="bookings-section-title">Bookings for ${escapeChartText(heading)}</h4>
-                    <p class="bookings-section-subtitle">Bicycles reserved on the selected date</p>
+                    <p class="bookings-section-subtitle">Bicycles reserved ${mode === 'all' ? 'from today onwards' : 'on the selected date'}</p>
                     <div class="bookings-table-wrap">
                         <table class="bookings-table">
                             <thead><tr><th>Bike No.</th><th>Rider Name</th><th>Date</th><th>Duration</th><th>Status</th><th></th></tr></thead>
-                            <tbody><tr><td colspan="6" class="bookings-empty">No bookings for this date</td></tr></tbody>
+                            <tbody><tr><td colspan="6" class="bookings-empty">No bookings ${mode === 'all' ? 'from today onwards' : 'for this date'}</td></tr></tbody>
                         </table>
                     </div>`;
                 return;
@@ -3964,7 +3999,7 @@ h2 {
 
             wrap.innerHTML = `
                 <h4 class="bookings-section-title">Bookings for ${escapeChartText(heading)}</h4>
-                <p class="bookings-section-subtitle">Bicycles reserved on the selected date</p>
+                <p class="bookings-section-subtitle">Bicycles reserved ${mode === 'all' ? 'from today onwards' : 'on the selected date'}</p>
                 <div style="overflow-x: auto;">
                     <table class="bookings-table">
                         <thead>
@@ -4003,7 +4038,7 @@ h2 {
             const res = await adminFetch(`/api/bookings/${id}`, { method: 'DELETE' });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Failed to cancel booking');
-            await Promise.all([loadBookings(), updateBikeStatuses(), updateBookingsBadge()]);
+            await Promise.all([loadBookings(currentBookingsMode), updateBikeStatuses(), updateBookingsBadge()]);
             await Modal.success('Booking cancelled and bicycle released.', 'Booking Cancelled');
         } catch (err) {
             await Modal.error(err.message, 'Error');
@@ -4036,12 +4071,16 @@ h2 {
         const dateFilter = document.getElementById('bookingsDateFilter');
         if (dateFilter) {
             dateFilter.value = bookingLocalDateString();
-            dateFilter.addEventListener('change', loadBookings);
+            dateFilter.addEventListener('change', () => loadBookings('date'));
         }
         const todayBtn = document.getElementById('bookingsTodayBtn');
         if (todayBtn) todayBtn.addEventListener('click', () => {
             dateFilter.value = bookingLocalDateString();
-            loadBookings();
+            loadBookings('date');
+        });
+        const allBtn = document.getElementById('bookingsAllBtn');
+        if (allBtn) allBtn.addEventListener('click', () => {
+            loadBookings('all');
         });
         const verifyBtn = document.getElementById('verifyTicketBtn');
         if (verifyBtn) verifyBtn.addEventListener('click', verifyRiderTicket);
