@@ -302,6 +302,27 @@
             <div class="step"><span class="step-num">3</span><strong>Download your ticket</strong><p>Save your ticket and show it at the counter when you come for your ride.</p></div>
         </div>
     </div>
+
+    <div class="card" style="border: 2px solid #fbbf24; background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);">
+        <h2 style="color: #92400e;">
+            <svg viewBox="0 0 24 24" aria-hidden="true" style="width: 24px; height: 24px; display: inline-block; vertical-align: middle; margin-right: 8px;"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+            Paid but lost your ticket?
+        </h2>
+        <p style="color: #78350f; margin-bottom: 20px;">Enter your M-Pesa code to retrieve and re-download your ticket.</p>
+        
+        <div class="lost-ticket-form">
+            <div class="field">
+                <label for="mpesaCodeInput" style="color: #78350f; font-weight: 600;">M-Pesa Transaction Code *</label>
+                <input type="text" id="mpesaCodeInput" placeholder="e.g. SH12ABC3XY" style="text-transform: uppercase;">
+                <div class="field-hint" style="color: #92400e;">Enter the M-Pesa code from your payment confirmation SMS.</div>
+            </div>
+            <button type="button" class="submit-btn" id="retrieveTicketBtn" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);">
+                <svg viewBox="0 0 24 24" aria-hidden="true" style="width: 20px; height: 20px;"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+                Retrieve My Ticket
+            </button>
+        </div>
+        <div id="retrieveResult" style="margin-top: 16px;"></div>
+    </div>
 </div>
 
 <!-- Waiting for M-Pesa payment verification -->
@@ -760,6 +781,53 @@
             showError(err.message);
         } finally {
             setSubmitting(false);
+        }
+    });
+
+    // ===== Retrieve Lost Ticket =====
+    document.getElementById('retrieveTicketBtn').addEventListener('click', async () => {
+        const mpesaCode = document.getElementById('mpesaCodeInput').value.trim().toUpperCase();
+        const resultDiv = document.getElementById('retrieveResult');
+        
+        if (!mpesaCode) {
+            resultDiv.innerHTML = '<div style="background: #fee2e2; border: 1px solid #fca5a5; color: #991b1b; padding: 12px 16px; border-radius: 8px; font-size: 14px;">Please enter your M-Pesa transaction code.</div>';
+            return;
+        }
+
+        const btn = document.getElementById('retrieveTicketBtn');
+        const originalText = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<div style="display: inline-block; width: 16px; height: 16px; border: 2px solid white; border-top-color: transparent; border-radius: 50%; animation: spin 0.6s linear infinite;"></div> Searching...';
+        resultDiv.innerHTML = '<div style="color: #78350f; font-size: 14px;">Searching for your booking...</div>';
+
+        try {
+            const res = await fetch(`/api/bookings/retrieve/${encodeURIComponent(mpesaCode)}`);
+            const data = await res.json();
+
+            if (!res.ok) {
+                resultDiv.innerHTML = `<div style="background: #fee2e2; border: 1px solid #fca5a5; color: #991b1b; padding: 12px 16px; border-radius: 8px; font-size: 14px;">❌ ${escapeHtml(data.error || 'Booking not found')}</div>`;
+                return;
+            }
+
+            // Found the booking - show ticket modal
+            resultDiv.innerHTML = '<div style="background: #dcfce7; border: 1px solid #86efac; color: #15803d; padding: 12px 16px; border-radius: 8px; font-size: 14px;">✅ Booking found! Opening your ticket...</div>';
+            
+            setTimeout(() => {
+                showTicketModal(data);
+            }, 500);
+
+        } catch (error) {
+            resultDiv.innerHTML = `<div style="background: #fee2e2; border: 1px solid #fca5a5; color: #991b1b; padding: 12px 16px; border-radius: 8px; font-size: 14px;">❌ Error: ${escapeHtml(error.message)}</div>`;
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        }
+    });
+
+    // Allow Enter key to submit
+    document.getElementById('mpesaCodeInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            document.getElementById('retrieveTicketBtn').click();
         }
     });
 

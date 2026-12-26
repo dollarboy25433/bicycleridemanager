@@ -1077,6 +1077,38 @@ app.get("/api/bookings/ticket/:code", async (req, res) => {
     }
 });
 
+// Retrieve booking by M-Pesa code (public endpoint for lost tickets)
+app.get("/api/bookings/retrieve/:mpesaCode", async (req, res) => {
+    try {
+        const mpesaCode = String(req.params.mpesaCode || '').trim().toUpperCase();
+        if (!mpesaCode) return res.status(400).json({ error: "M-Pesa code is required" });
+        
+        // Look up booking by M-Pesa payment reference
+        const row = await db.get(
+            'SELECT * FROM bookings WHERE status = \'booked\' AND UPPER(payment_reference) = ? LIMIT 1',
+            [mpesaCode]
+        );
+        
+        if (!row) {
+            return res.status(404).json({ 
+                error: "No booking found with that M-Pesa code. Please check the code and try again." 
+            });
+        }
+
+        const booking = mapBookingRow(row);
+        const ticket = { ...booking, qr_data_url: await ticketQrDataUrl(booking) };
+        
+        res.json({ 
+            booking,
+            ticket,
+            amount: booking.amount,
+            mpesa_code: booking.payment_reference
+        });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
 // Create a pending booking (phone required); payment is completed via Paystack Charge before confirmation
 app.post("/api/bookings", async (req, res) => {
     try {
