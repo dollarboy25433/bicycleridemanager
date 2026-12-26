@@ -979,20 +979,41 @@ h2 {
     box-shadow: 0 28px 80px rgba(15, 23, 42, 0.35);
 }
 
+/* ===== Bookings Modal (Larger) ===== */
+.bookings-modal {
+    max-width: 1100px !important;
+    width: 95% !important;
+}
+
 .settings-modal .modal-header {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
-    gap: 16px;
-    padding: 22px 28px;
+    gap: 20px;
+    padding: 20px 28px;
     background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
     border-bottom: 1px solid #e2e8f0;
+    flex-wrap: wrap;
+}
+
+.modal-header-title {
+    flex-shrink: 0;
+}
+
+.modal-header-controls {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    flex: 1;
+    justify-content: flex-end;
+    flex-wrap: wrap;
 }
 
 .settings-modal .modal-header h3 {
     font-size: 21px;
     font-weight: 800;
     letter-spacing: -0.02em;
+    margin: 0;
 }
 
 .settings-modal .modal-icon {
@@ -1154,6 +1175,157 @@ h2 {
     margin-left: 8px;
 }
 
+/* Filter Group */
+.bookings-filter-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.filter-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #475569;
+}
+
+.filter-toggle-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: #f1f5f9;
+    padding: 4px;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+}
+
+.bookings-date-input {
+    padding: 6px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    font-size: 13px;
+    font-family: inherit;
+    background: white;
+    color: #0f172a;
+    cursor: pointer;
+}
+
+.filter-toggle-btn {
+    padding: 6px 14px;
+    border: none;
+    background: transparent;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.filter-toggle-btn:hover {
+    background: #e2e8f0;
+    color: #1e293b;
+}
+
+.filter-toggle-btn.active {
+    background: #2563eb;
+    color: white;
+}
+
+/* Action Buttons */
+.bookings-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border: 1px solid #cbd5e1;
+    background: white;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.action-btn:hover {
+    background: #f8fafc;
+    border-color: #2563eb;
+    color: #2563eb;
+}
+
+.action-btn svg {
+    flex-shrink: 0;
+}
+
+/* Ticket Verify Panel */
+.ticket-verify-panel {
+    padding: 16px 28px;
+    background: #fffbeb;
+    border-bottom: 1px solid #fcd34d;
+}
+
+.ticket-verify-content {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.ticket-verify-input {
+    flex: 1;
+    padding: 10px 14px;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 14px;
+    font-family: inherit;
+}
+
+.ticket-verify-input:focus {
+    outline: none;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.ticket-verify-submit {
+    padding: 10px 20px;
+    background: #2563eb;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.ticket-verify-submit:hover {
+    background: #1d4ed8;
+}
+
+.ticket-verify-ok {
+    background: #dcfce7;
+    border: 1px solid #86efac;
+    color: #15803d;
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.ticket-verify-err {
+    background: #fee2e2;
+    border: 1px solid #fca5a5;
+    color: #991b1b;
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+}
+
 .bookings-table {
     width: 100%;
     border-collapse: collapse;
@@ -1216,40 +1388,6 @@ h2 {
     stroke-width: 1.6;
     margin-bottom: 10px;
 }
-
-.bookings-date-bar {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-    margin-bottom: 18px;
-    font-size: 13px;
-    font-weight: 600;
-    color: #334155;
-}
-
-.bookings-date-bar input[type="date"] {
-    padding: 7px 10px;
-    border: 1.5px solid #cbd5e1;
-    border-radius: 8px;
-    font-family: inherit;
-    font-size: 13px;
-    color: #0f172a;
-}
-
-.bookings-today-btn {
-    border: 1px solid #cbd5e1;
-    background: #f8fafc;
-    color: #334155;
-    border-radius: 8px;
-    padding: 7px 12px;
-    font-size: 12.5px;
-    font-weight: 700;
-    cursor: pointer;
-}
-
-.bookings-today-btn:hover { background: #dbeafe; border-color: #93c5fd; color: #1d4ed8; }
-.bookings-today-btn.active { background: #2563eb; border-color: #2563eb; color: white; }
 
 .bookings-section-title { margin: 0 0 4px; font-size: 17px; font-weight: 800; color: #0f172a; }
 .bookings-section-subtitle { margin: 0 0 14px; font-size: 13px; color: #64748b; }
@@ -2211,34 +2349,55 @@ h2 {
 <div class="modal-overlay" id="bookingsOverlay">
     <div class="modal settings-modal bookings-modal" role="dialog" aria-modal="true" aria-label="Booked Bikes">
         <div class="modal-header">
-            <h3>
-                <span class="modal-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></svg></span>
-                <span>Booked Bikes<span class="bookings-count" id="bookingsModalCount">0</span></span>
-            </h3>
+            <div class="modal-header-title">
+                <h3>
+                    <span class="modal-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></svg></span>
+                    <span>Booked Bikes<span class="bookings-count" id="bookingsModalCount">0</span></span>
+                </h3>
+            </div>
+            <div class="modal-header-controls">
+                <!-- Filter Toggle -->
+                <div class="bookings-filter-group">
+                    <label class="filter-label">Filter:</label>
+                    <div class="filter-toggle-group">
+                        <input type="date" id="bookingsDateFilter" class="bookings-date-input" title="Select specific date">
+                        <button type="button" class="filter-toggle-btn" id="bookingsTodayBtn" title="Show today's bookings">Today</button>
+                        <button type="button" class="filter-toggle-btn active" id="bookingsAllBtn" title="Show all upcoming bookings">All</button>
+                    </div>
+                </div>
+                <!-- Action Buttons -->
+                <div class="bookings-actions">
+                    <button type="button" class="action-btn" id="bookingsScanBtn" title="Scan QR ticket">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg>
+                        <span>Scan</span>
+                    </button>
+                    <button type="button" class="action-btn" id="bookingsVerifyBtn" title="Verify ticket code">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                        <span>Verify</span>
+                    </button>
+                    <button type="button" class="action-btn" id="bookingsRefreshBtn" title="Refresh bookings list">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg>
+                        <span>Refresh</span>
+                    </button>
+                </div>
+            </div>
             <button class="settings-close-btn" onclick="closeBookings()" title="Close" aria-label="Close bookings">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
             </button>
         </div>
-        <div class="modal-body" id="bookingsModalBody">
-            <div class="bookings-date-bar">
-                <label for="bookingsDateFilter">Show bookings for</label>
-                <input type="date" id="bookingsDateFilter">
-                <button type="button" class="bookings-today-btn" id="bookingsTodayBtn">Today</button>
-                <button type="button" class="bookings-today-btn" id="bookingsAllBtn">All</button>
-                <button type="button" class="bookings-today-btn" id="bookingsRefreshBtn" title="Refresh bookings list" style="margin-left: auto;">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: inline-block; vertical-align: middle;"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg>
-                </button>
+        
+        <!-- Verify Ticket Panel (collapsible) -->
+        <div class="ticket-verify-panel" id="ticketVerifyPanel" style="display: none;">
+            <div class="ticket-verify-content">
+                <input type="text" id="ticketCodeInput" placeholder="Enter ticket code or M-Pesa code..." class="ticket-verify-input">
+                <button type="button" id="verifyTicketSubmitBtn" class="ticket-verify-submit">Verify</button>
             </div>
+            <div id="ticketVerifyResult"></div>
+        </div>
+
+        <div class="modal-body" id="bookingsModalBody">
             <div id="bookingsTableWrap">
                 <div class="bookings-empty">Loading bookings...</div>
-            </div>
-            <div class="ticket-verify-box">
-                <label for="ticketCodeInput">Verify a rider's ticket</label>
-                <div class="ticket-verify-row">
-                    <input type="text" id="ticketCodeInput" placeholder="Ticket code or M-Pesa code">
-                    <button type="button" id="verifyTicketBtn">Verify Ticket</button>
-                </div>
-                <div id="ticketVerifyResult"></div>
             </div>
         </div>
         <div class="modal-footer">
@@ -4184,8 +4343,30 @@ h2 {
             console.log('🔄 Refresh button clicked, reloading:', currentBookingsMode);
             loadBookings(currentBookingsMode);
         });
-        const verifyBtn = document.getElementById('verifyTicketBtn');
-        if (verifyBtn) verifyBtn.addEventListener('click', verifyRiderTicket);
+        
+        // Verify button - toggle panel
+        const verifyBtn = document.getElementById('bookingsVerifyBtn');
+        const verifyPanel = document.getElementById('ticketVerifyPanel');
+        if (verifyBtn && verifyPanel) {
+            verifyBtn.addEventListener('click', () => {
+                const isVisible = verifyPanel.style.display !== 'none';
+                verifyPanel.style.display = isVisible ? 'none' : 'block';
+                if (!isVisible) {
+                    document.getElementById('ticketCodeInput').focus();
+                }
+            });
+        }
+        
+        // Scan button - placeholder for QR scanner
+        const scanBtn = document.getElementById('bookingsScanBtn');
+        if (scanBtn) {
+            scanBtn.addEventListener('click', async () => {
+                await Modal.info('QR Scanner feature coming soon! Use the Verify button to manually enter ticket codes.', 'QR Scanner');
+            });
+        }
+        
+        const verifySubmitBtn = document.getElementById('verifyTicketSubmitBtn');
+        if (verifySubmitBtn) verifySubmitBtn.addEventListener('click', verifyRiderTicket);
         const ticketInput = document.getElementById('ticketCodeInput');
         if (ticketInput) ticketInput.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') verifyRiderTicket();
