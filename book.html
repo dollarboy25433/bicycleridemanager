@@ -4,6 +4,37 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Book a Bicycle | Bicycle Ride Manager</title>
+    
+    <!-- SEO Meta Tags -->
+    <meta name="description" content="Book a bicycle online and pay securely with M-Pesa. Reserve your bicycle for your chosen day and duration. Easy booking, instant confirmation.">
+    <meta name="keywords" content="book bicycle, bike rental, bicycle booking, rent a bike, M-Pesa payment, online bicycle reservation">
+    <meta name="author" content="Bicycle Ride Manager">
+    <meta name="robots" content="index, follow">
+    
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://yourwebsite.com/book.html">
+    <meta property="og:title" content="Book a Bicycle - Reserve Your Ride">
+    <meta property="og:description" content="Book a bicycle online and pay securely with M-Pesa. Reserve your bicycle for your chosen day and duration.">
+    <meta property="og:image" content="https://yourwebsite.com/assets/Bicycle%20Ride%20Manager%20logo.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:site_name" content="Bicycle Ride Manager">
+    
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:url" content="https://yourwebsite.com/book.html">
+    <meta name="twitter:title" content="Book a Bicycle - Reserve Your Ride">
+    <meta name="twitter:description" content="Book a bicycle online and pay securely with M-Pesa. Reserve your bicycle for your chosen day and duration.">
+    <meta name="twitter:image" content="https://yourwebsite.com/assets/Bicycle%20Ride%20Manager%20logo.png">
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="assets/Bicycle Ride Manager logo.png">
+    <link rel="apple-touch-icon" href="assets/Bicycle Ride Manager logo.png">
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#2563eb">
     <style>
         :root {
             --primary: #2563eb;
@@ -182,6 +213,29 @@
         .modal-card h3 { margin: 0 0 8px; font-size: 21px; }
         .modal-card p { margin: 0 0 16px; color: var(--muted); font-size: 14px; line-height: 1.5; }
         .ref-box { background: #f1f5f9; border: 1px dashed #cbd5e1; border-radius: 10px; padding: 10px 12px; font-size: 12.5px; color: #475569; margin-bottom: 18px; word-break: break-all; }
+        /* Install Button */
+        .install-btn-container { text-align: center; margin-top: 12px; }
+        .install-app-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.4);
+            color: white;
+            padding: 10px 18px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .install-app-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            border-color: rgba(255, 255, 255, 0.6);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+        .install-app-btn svg { width: 18px; height: 18px; }
         .success-tick {
             width: 78px;
             height: 78px;
@@ -215,11 +269,23 @@
 <body>
 <header>
     <div class="header-inner">
+        <!-- Logo -->
+        <div style="text-align: center; margin-bottom: 16px;">
+            <img src="assets/Bicycle Ride Manager logo.png" alt="Bicycle Ride Manager Logo" style="max-width: 160px; width: 100%; height: auto; display: block; margin: 0 auto;">
+        </div>
         <h1>
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M15 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm-3 11.5V14l-3-3 4-3 2 3h2"/></svg>
             BICYCLE BOOKING
         </h1>
         <p>Reserve a bicycle for your chosen day and pay securely with M-Pesa</p>
+        
+        <!-- Install Button -->
+        <div class="install-btn-container">
+            <button id="installBtnBooking" onclick="installPWA()" style="display: none;" class="install-app-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Install App</span>
+            </button>
+        </div>
     </div>
 </header>
 
@@ -966,6 +1032,62 @@
     loadSettings();
     loadData();
     setInterval(loadData, 30000);
+
+    // Register Service Worker
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('/service-worker.js')
+                .then((registration) => {
+                    console.log('ServiceWorker registration successful:', registration.scope);
+                })
+                .catch((err) => {
+                    console.log('ServiceWorker registration failed:', err);
+                });
+        });
+    }
+
+    // PWA Install functionality
+    let deferredPrompt;
+    const installBtnBooking = document.getElementById('installBtnBooking');
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+        // Prevent the mini-infobar from appearing on mobile
+        e.preventDefault();
+        // Stash the event so it can be triggered later
+        deferredPrompt = e;
+        // Show the install button
+        if (installBtnBooking) {
+            installBtnBooking.style.display = 'inline-flex';
+        }
+    });
+
+    function installPWA() {
+        if (!deferredPrompt) {
+            alert('Install prompt not available. Try adding from your browser menu.');
+            return;
+        }
+        // Show the install prompt
+        deferredPrompt.prompt();
+        // Wait for the user to respond to the prompt
+        deferredPrompt.userChoice.then((choiceResult) => {
+            if (choiceResult.outcome === 'accepted') {
+                console.log('User accepted the install prompt');
+            } else {
+                console.log('User dismissed the install prompt');
+            }
+            deferredPrompt = null;
+            if (installBtnBooking) {
+                installBtnBooking.style.display = 'none';
+            }
+        });
+    }
+
+    window.addEventListener('appinstalled', () => {
+        console.log('PWA was installed');
+        if (installBtnBooking) {
+            installBtnBooking.style.display = 'none';
+        }
+    });
 </script>
 </body>
 </html>

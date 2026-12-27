@@ -1,0 +1,32 @@
+{
+  "name": "Bicycle Ride Manager",
+  "short_name": "Bike Manager",
+  "description": "Customer registration and ride recording system for bicycle rentals",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#123047",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "assets/Bicycle Ride Manager logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/Bicycle Ride Manager logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["business", "productivity", "utilities"],
+  "screenshots": [
+    {
+      "src": "assets/Bicycle Ride Manager logo.png",
+      "sizes": "540x720",
+      "type": "image/png"
+    }
+  ]
+}
