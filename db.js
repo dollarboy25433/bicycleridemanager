@@ -174,6 +174,7 @@ async function initPostgres() {
             rider_name TEXT NOT NULL,
             phone TEXT,
             booking_date TEXT NOT NULL,
+            start_time TEXT,
             duration_hours DOUBLE PRECISION NOT NULL,
             status TEXT DEFAULT 'booked',
             amount DOUBLE PRECISION DEFAULT 0,
@@ -184,7 +185,8 @@ async function initPostgres() {
         ALTER TABLE bookings
             ADD COLUMN IF NOT EXISTS amount DOUBLE PRECISION DEFAULT 0,
             ADD COLUMN IF NOT EXISTS payment_reference TEXT,
-            ADD COLUMN IF NOT EXISTS ticket_code TEXT;
+            ADD COLUMN IF NOT EXISTS ticket_code TEXT,
+            ADD COLUMN IF NOT EXISTS start_time TEXT;
         CREATE INDEX IF NOT EXISTS idx_bookings_bike_date ON bookings (bike, booking_date);
         CREATE UNIQUE INDEX IF NOT EXISTS idx_bookings_unique_active 
             ON bookings (LOWER(TRIM(bike)), booking_date, status) 
@@ -331,7 +333,7 @@ async function initSqlite() {
         if (!paymentCols.includes('mpesa_code')) sqliteDb.run('ALTER TABLE payments ADD COLUMN mpesa_code TEXT');
         const bookingsInfo = sqliteDb.exec("PRAGMA table_info(bookings)");
         const bookingCols = (bookingsInfo[0]?.values || []).map(col => col[1]);
-        for (const [col, def] of [['amount', 'REAL DEFAULT 0'], ['payment_reference', 'TEXT'], ['ticket_code', 'TEXT']]) {
+        for (const [col, def] of [['amount', 'REAL DEFAULT 0'], ['payment_reference', 'TEXT'], ['ticket_code', 'TEXT'], ['start_time', 'TEXT']]) {
             if (!bookingCols.includes(col)) sqliteDb.run(`ALTER TABLE bookings ADD COLUMN "${col}" ${def}`);
         }
     } catch (err) {

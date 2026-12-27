@@ -1013,13 +1013,16 @@ app.patch("/api/settings/:key", async (req, res) => {
     }
 });
 
-// Get all bikes with status (optionally for a specific booking date)
+// Get all bikes with status (optionally for a specific booking date and time slot)
 // Riders only receive statuses; booking details (rider names) are admin-only.
 app.get("/api/bikes", async (req, res) => {
     try {
         await expireStalePendingBookings();
         const date = String(req.query.date || localDateString()).trim();
+        const startTime = String(req.query.start_time || '').trim();
+        const durationHours = Number(req.query.duration_hours) || 3;
         const admin = await isAdminRequest(req);
+        
         const [rows, bookings] = await Promise.all([
             db.all('SELECT "number", status, note FROM bikes ORDER BY CAST("number" AS INTEGER)'),
             isValidDateString(date)
@@ -1029,19 +1032,53 @@ app.get("/api/bikes", async (req, res) => {
                 )
                 : Promise.resolve([])
         ]);
+        
+        // Calculate requested time slot
+        let requestedStart = null;
+        let requestedEnd = null;
+        if (startTime && /^\d{2}:\d{2}$/.test(startTime)) {
+            const [hours, mins] = startTime.split(':').map(Number);
+            requestedStart = hours * 60 + mins;
+            requestedEnd = requestedStart + (durationHours * 60);
+        }
+        
         const bookedByBike = new Map();
-        bookings.forEach(b => bookedByBike.set(normalizeBikeNumber(b.bike), mapBookingRow(b)));
+        bookings.forEach(b => {
+            const bikeNum = normalizeBikeNumber(b.bike);
+            
+            // Check if this booking conflicts with the requested time slot
+            let conflicts = false;
+            if (requestedStart !== null && b.start_time) {
+                const [existingStartHour, existingStartMin] = b.start_time.split(':').map(Number);
+                const existingStart = existingStartHour * 60 + existingStartMin;
+                const existingEnd = existingStart + (b.duration_hours * 60);
+                
+                // Check for overlap
+                conflicts = !(requestedEnd <= existingStart || requestedStart >= existingEnd);
+            } else if (!b.start_time) {
+                // Old bookings without start_time block the entire day
+                conflicts = true;
+            }
+            
+            // Only mark as booked if there's a conflict or no time specified (admin view)
+            if (conflicts || !startTime) {
+                if (!bookedByBike.has(bikeNum) || bookedByBike.get(bikeNum).status !== 'booked') {
+                    bookedByBike.set(bikeNum, { ...mapBookingRow(b), conflicts });
+                }
+            }
+        });
 
         res.json(rows.map(row => {
             const booking = bookedByBike.get(normalizeBikeNumber(row.number)) || null;
             let status = row.status;
             if (status === 'booked' && !booking) status = 'available'; // self-heal stale status
-            // Only a paid booking changes the bicycle status to "booked";
-            // unpaid bookings temporarily reserve the bicycle on the booking page.
-            if (booking && booking.status === 'booked' && (status === 'available' || status === 'booked')) {
+            // Only a paid booking that conflicts with the requested time changes status to "booked"
+            if (booking && booking.status === 'booked' && booking.conflicts && (status === 'available' || status === 'booked')) {
                 status = 'booked';
             }
-            const publicNote = booking && booking.status === 'booked'
+            const publicNote = booking && booking.status === 'booked' && booking.start_time
+                ? `Booked ${booking.start_time}-${Math.floor((Number(booking.start_time.split(':')[0]) * 60 + Number(booking.start_time.split(':')[1]) + booking.duration_hours * 60) / 60)}:${String(Math.floor((Number(booking.start_time.split(':')[0]) * 60 + Number(booking.start_time.split(':')[1]) + booking.duration_hours * 60) % 60)).padStart(2, '0')}`
+                : booking && booking.status === 'booked'
                 ? `Booked for ${formatBookingDuration(booking.duration_hours)}`
                 : row.note;
             return {
@@ -1050,7 +1087,7 @@ app.get("/api/bikes", async (req, res) => {
                 base_status: row.status,
                 reserved: Boolean(booking && booking.status === 'pending_payment'),
                 note: admin && booking
-                    ? `Booked by ${booking.rider_name} for ${formatBookingDuration(booking.duration_hours)}`
+                    ? `Booked by ${booking.rider_name} ${booking.start_time ? booking.start_time + '-' + Math.floor((Number(booking.start_time.split(':')[0]) * 60 + Number(booking.start_time.split(':')[1]) + booking.duration_hours * 60) / 60) + ':' + String(Math.floor((Number(booking.start_time.split(':')[0]) * 60 + Number(booking.start_time.split(':')[1]) + booking.duration_hours * 60) % 60)).padStart(2, '0') : ''} for ${formatBookingDuration(booking.duration_hours)}`
                     : publicNote,
                 booking: admin ? booking : null
             };
@@ -1288,6 +1325,7 @@ app.post("/api/bookings", async (req, res) => {
         const phone = String(req.body.phone || '').trim();
         let bike = normalizeBikeNumber(req.body.bike);
         const bookingDate = String(req.body.booking_date || localDateString()).trim();
+        const startTime = String(req.body.start_time || '').trim();
         const durationHours = Number(req.body.duration_hours);
 
         if (!riderName) return res.status(400).json({ error: "Rider name is required" });
@@ -1296,6 +1334,9 @@ app.post("/api/bookings", async (req, res) => {
         }
         if (!bike) return res.status(400).json({ error: "Bicycle is required" });
         if (!isValidDateString(bookingDate)) return res.status(400).json({ error: "Invalid booking date (use YYYY-MM-DD)" });
+        if (!startTime || !/^\d{2}:\d{2}$/.test(startTime)) {
+            return res.status(400).json({ error: "Start time is required (format: HH:MM)" });
+        }
         if (!Number.isFinite(durationHours) || durationHours <= 0 || durationHours > 24) {
             return res.status(400).json({ error: "Duration must be between 0 and 24 hours" });
         }
@@ -1326,11 +1367,34 @@ app.post("/api/bookings", async (req, res) => {
             if (activeRide) return res.status(400).json({ error: "This bicycle is currently in use. Stop the active ride first." });
         }
 
-        // Atomic insert with unique constraint - will fail if bike already booked
+        // Check for time slot conflicts with other bookings
+        const [startHour, startMin] = startTime.split(':').map(Number);
+        const startMinutes = startHour * 60 + startMin;
+        const endMinutes = startMinutes + (durationHours * 60);
+        
+        const conflictingBooking = await db.get(
+            `SELECT * FROM bookings WHERE bike = ? AND booking_date = ? AND status IN ('booked', 'pending_payment')`,
+            [bike, bookingDate]
+        );
+        
+        if (conflictingBooking && conflictingBooking.start_time) {
+            const [existingStartHour, existingStartMin] = conflictingBooking.start_time.split(':').map(Number);
+            const existingStart = existingStartHour * 60 + existingStartMin;
+            const existingEnd = existingStart + (conflictingBooking.duration_hours * 60);
+            
+            // Check if time slots overlap
+            if (!(endMinutes <= existingStart || startMinutes >= existingEnd)) {
+                return res.status(400).json({ 
+                    error: `This bicycle is already booked from ${conflictingBooking.start_time} to ${Math.floor(existingEnd/60).toString().padStart(2,'0')}:${(existingEnd%60).toString().padStart(2,'0')}. Choose a different time.` 
+                });
+            }
+        }
+
+        // Atomic insert with unique constraint check
         try {
             const inserted = await db.get(
-                'INSERT INTO bookings (bike, rider_name, phone, booking_date, duration_hours, amount, status) VALUES (?, ?, ?, ?, ?, ?, \'pending_payment\') RETURNING "id"',
-                [bike, riderName, phone, bookingDate, durationHours, amount]
+                'INSERT INTO bookings (bike, rider_name, phone, booking_date, start_time, duration_hours, amount, status) VALUES (?, ?, ?, ?, ?, ?, ?, \'pending_payment\') RETURNING "id"',
+                [bike, riderName, phone, bookingDate, startTime, durationHours, amount]
             );
             if (!inserted || inserted.id === undefined) {
                 return res.status(500).json({ error: "Failed to create booking" });
