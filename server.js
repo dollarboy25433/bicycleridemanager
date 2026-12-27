@@ -1122,6 +1122,35 @@ app.get("/api/bookings", async (req, res) => {
     }
 });
 
+// ===== Payments =====
+
+// List all payment transactions (admin only, optionally filtered by date)
+app.get("/api/payments", async (req, res) => {
+    try {
+        if (!await requireAdmin(req, res)) return;
+        const date = String(req.query.date || '').trim();
+        let rows;
+        
+        if (date) {
+            if (!isValidDateString(date)) {
+                return res.status(400).json({ error: "Invalid date format (use YYYY-MM-DD)" });
+            }
+            // Filter by date (match the date portion of created_at)
+            rows = await db.all(
+                `SELECT * FROM payments WHERE DATE(created_at) = ? ORDER BY created_at DESC`,
+                [date]
+            );
+        } else {
+            // Return all payments
+            rows = await db.all('SELECT * FROM payments ORDER BY created_at DESC');
+        }
+        
+        res.json(rows);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
 // Look up a booking ticket by ticket code or M-Pesa code (admin only)
 app.get("/api/bookings/ticket/:code", async (req, res) => {
     try {
