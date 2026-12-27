@@ -609,14 +609,21 @@ async function captureImage() {
     
     const video = document.getElementById('video');
     const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+    
+    // Compress image: resize to max 1024px width while maintaining aspect ratio
+    const maxWidth = 1024;
+    const scale = Math.min(1, maxWidth / video.videoWidth);
+    
+    canvas.width = video.videoWidth * scale;
+    canvas.height = video.videoHeight * scale;
     
     const context = canvas.getContext('2d');
-    context.drawImage(video, 0, 0);
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
     
-    // Convert to base64
-    const imageData = canvas.toDataURL('image/jpeg', 0.95);
+    // Convert to base64 with compression (quality: 0.75)
+    const imageData = canvas.toDataURL('image/jpeg', 0.75);
+    
+    console.log(`Image compressed: ${video.videoWidth}x${video.videoHeight} → ${canvas.width}x${canvas.height}, size: ${(imageData.length / 1024).toFixed(0)}KB`);
     
     // Send to Gemini AI
     await analyzeWithGemini(imageData);

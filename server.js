@@ -1415,7 +1415,7 @@ app.get("/book", (req, res) => {
 });
 
 // Gemini AI Scanner endpoint
-app.post("/api/gemini-scan", express.json({ limit: '10mb' }), async (req, res) => {
+app.post("/api/gemini-scan", express.json({ limit: '50mb' }), async (req, res) => {
     try {
         const { image } = req.body;
 
