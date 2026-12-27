@@ -939,6 +939,69 @@ app.patch("/api/settings/:key", async (req, res) => {
             return res.json({ message: "Paystack secret key updated successfully", paystack_configured: Boolean(await getPaystackSecretKey()) });
         }
 
+        // Handle total_bikes setting - add or remove bikes
+        if (key === 'total_bikes') {
+            const newTotal = parseInt(value);
+            if (isNaN(newTotal) || newTotal < 1 || newTotal > 100) {
+                return res.status(400).json({ error: "Total bikes must be between 1 and 100" });
+            }
+
+            // Get current bikes
+            const currentBikes = await db.all('SELECT "number", status FROM bikes ORDER BY CAST("number" AS INTEGER)');
+            const currentTotal = currentBikes.length;
+
+            if (newTotal > currentTotal) {
+                // Add new bikes
+                for (let i = currentTotal + 1; i <= newTotal; i++) {
+                    await db.run('INSERT INTO bikes ("number", status) VALUES (?, ?)', [String(i), 'available']);
+                }
+            } else if (newTotal < currentTotal) {
+                // Remove bikes from the end (only if not in use)
+                const bikesToRemove = currentBikes.slice(newTotal);
+                let removedCount = 0;
+                let warnings = [];
+
+                for (const bike of bikesToRemove) {
+                    // Check if bike is in use (has active rides or bookings)
+                    const [activeRides, activeBookings] = await Promise.all([
+                        db.all('SELECT id FROM rides WHERE bike = ? AND status = ?', [bike.number, 'active']),
+                        db.all('SELECT id FROM bookings WHERE LOWER(TRIM(bike)) = ? AND status IN (?, ?)', 
+                            [bike.number.toLowerCase().trim(), 'booked', 'pending_payment'])
+                    ]);
+
+                    if (activeRides.length === 0 && activeBookings.length === 0 && bike.status !== 'booked') {
+                        // Safe to remove
+                        await db.run('DELETE FROM bikes WHERE "number" = ?', [bike.number]);
+                        removedCount++;
+                    } else {
+                        warnings.push(`Bike ${bike.number} is in use and cannot be removed`);
+                    }
+                }
+
+                if (warnings.length > 0) {
+                    // Save the setting with the actual count
+                    const actualTotal = currentTotal - removedCount;
+                    await db.run(
+                        'INSERT INTO settings ("key", "value") VALUES (?, ?) ON CONFLICT("key") DO UPDATE SET "value" = excluded."value"',
+                        [key, String(actualTotal)]
+                    );
+                    return res.json({ 
+                        message: `Removed ${removedCount} bikes. ${warnings.length} bikes could not be removed.`,
+                        warning: warnings.join('. '),
+                        actual_total: actualTotal
+                    });
+                }
+            }
+
+            // Save the setting
+            await db.run(
+                'INSERT INTO settings ("key", "value") VALUES (?, ?) ON CONFLICT("key") DO UPDATE SET "value" = excluded."value"',
+                [key, value]
+            );
+
+            return res.json({ message: `Total bikes updated to ${newTotal}` });
+        }
+
         await db.run(
             'INSERT INTO settings ("key", "value") VALUES (?, ?) ON CONFLICT("key") DO UPDATE SET "value" = excluded."value"',
             [key, value]

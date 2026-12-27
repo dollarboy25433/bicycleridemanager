@@ -2615,7 +2615,20 @@ h2 {
 
                 </h4>
 
-                <p class="settings-hint" style="margin: 0 0 14px;">Mark bicycles as unavailable (under repair, sold, etc.)</p>
+                <div style="background: #f8fafc; border: 2px solid #e2e8f0; border-radius: 10px; padding: 20px; margin-bottom: 20px;">
+                    <label class="settings-field-label" for="settingTotalBikes">Total Number of Bicycles</label>
+                    <input class="settings-input" type="number" id="settingTotalBikes" min="1" max="100" placeholder="20" style="font-size: 18px; font-weight: 600; text-align: center;">
+                    <p class="settings-hint" style="margin-top: 10px;">
+                        Current: <strong id="currentBikeCount">20</strong> bikes
+                        <br>
+                        💡 Increasing this number will add new bikes. Decreasing will remove bikes from the end (only if they're not in use).
+                    </p>
+                    <div id="bikeCountWarning" style="display: none; background: #fef3c7; border: 1px solid #fbbf24; color: #92400e; padding: 12px; border-radius: 8px; margin-top: 10px; font-size: 13px;">
+                        ⚠️ Warning: Some bikes are currently active or booked. They cannot be removed.
+                    </div>
+                </div>
+
+                <p class="settings-hint" style="margin: 0 0 14px;">Mark individual bicycles as unavailable (under repair, sold, etc.)</p>
 
                 <div id="bikeManagementList" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; max-height: 340px; overflow-y: auto;">
 
@@ -4175,6 +4188,11 @@ h2 {
             document.getElementById('settingAdminPassword').value = settings.admin_password || '';
             document.getElementById('settingSecurityQuestion').value = settings.security_question || 'What is your favorite color?';
             document.getElementById('settingSecurityAnswer').value = settings.security_answer || '';
+            
+            // Load total bikes count
+            const totalBikes = parseInt(settings.total_bikes) || bikes.length;
+            document.getElementById('settingTotalBikes').value = totalBikes;
+            document.getElementById('currentBikeCount').textContent = bikes.length;
 
             const secretInput = document.getElementById('settingPaystackSecret');
             if (secretInput) secretInput.value = '';
@@ -4480,6 +4498,7 @@ h2 {
             const adminPassword = document.getElementById('settingAdminPassword').value;
             const securityQuestion = document.getElementById('settingSecurityQuestion').value.trim();
             const securityAnswer = document.getElementById('settingSecurityAnswer').value.trim();
+            const totalBikes = parseInt(document.getElementById('settingTotalBikes').value);
 
             // Validate rate
             if (!ratePerHour || ratePerHour <= 0) {
@@ -4505,6 +4524,12 @@ h2 {
                 return;
             }
 
+            // Validate total bikes
+            if (!totalBikes || totalBikes < 1 || totalBikes > 100) {
+                await Modal.error('Total bikes must be between 1 and 100');
+                return;
+            }
+
             // Save rate
             await fetch('/api/settings/rate_per_hour', {
                 method: 'PATCH',
@@ -4518,6 +4543,23 @@ h2 {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ value: authPin })
             });
+
+            // Save total bikes count
+            const bikeResponse = await fetch('/api/settings/total_bikes', {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ value: totalBikes.toString() })
+            });
+
+            const bikeResult = await bikeResponse.json();
+            if (!bikeResponse.ok) {
+                throw new Error(bikeResult.error || 'Failed to update bikes count');
+            }
+
+            // Show warning if bikes couldn't be removed
+            if (bikeResult.warning) {
+                await Modal.error('⚠️ ' + bikeResult.warning);
+            }
 
             // Save admin password if provided
             if (adminPassword) {
@@ -4568,7 +4610,7 @@ h2 {
             AUTH_PIN = authPin;
 
             closeSettings();
-            await Modal.success('✅ Settings saved successfully!\n\nNew rate: Ksh ' + RATE_PER_HOUR + '/hour\nNew PIN: ' + AUTH_PIN + (adminPassword ? '\nPassword updated!' : ''), '⚙️ Settings Updated');
+            await Modal.success('✅ Settings saved successfully!\n\nNew rate: Ksh ' + RATE_PER_HOUR + '/hour\nNew PIN: ' + AUTH_PIN + (adminPassword ? '\nPassword updated!' : '') + '\nTotal bikes: ' + totalBikes, '⚙️ Settings Updated');
 
             // Reload rides to reflect new rate
             await render();

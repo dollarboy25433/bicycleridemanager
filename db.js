@@ -202,7 +202,8 @@ async function initPostgres() {
             ('auth_pin', '9198'),
             ('admin_password', 'Soja@9198'),
             ('security_question', 'What is your favorite color?'),
-            ('security_answer', 'blue')
+            ('security_answer', 'blue'),
+            ('total_bikes', '20')
             ON CONFLICT ("key") DO NOTHING;
     `);
 
@@ -345,6 +346,7 @@ async function initSqlite() {
     sqliteDb.run("INSERT OR IGNORE INTO settings (\"key\", \"value\") VALUES ('admin_password', 'Soja@9198')");
     sqliteDb.run("INSERT OR IGNORE INTO settings (\"key\", \"value\") VALUES ('security_question', 'What is your favorite color?')");
     sqliteDb.run("INSERT OR IGNORE INTO settings (\"key\", \"value\") VALUES ('security_answer', 'blue')");
+    sqliteDb.run("INSERT OR IGNORE INTO settings (\"key\", \"value\") VALUES ('total_bikes', '20')");
 
     const bikesCheck = sqliteDb.exec("SELECT COUNT(*) as count FROM bikes");
     if (bikesCheck[0].values[0][0] === 0) {
