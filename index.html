@@ -2225,6 +2225,133 @@ h2 {
 }
 .paystack-config-status.ready { background: #dcfce7; color: #166534; }
 .paystack-config-status.missing { background: #fee2e2; color: #991b1b; }
+
+/* ===== Notifications Modal ===== */
+.notifications-modal {
+    max-width: 800px !important;
+    width: 95% !important;
+}
+
+.notifications-count {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: #fee2e2;
+    color: #dc2626;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.notifications-modal .modal-icon {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+.notification-item {
+    display: flex;
+    gap: 14px;
+    padding: 14px 16px;
+    border-bottom: 1px solid #e2e8f0;
+    transition: background 0.2s;
+    cursor: pointer;
+}
+
+.notification-item:hover {
+    background: #f8fafc;
+}
+
+.notification-item:last-child {
+    border-bottom: none;
+}
+
+.notification-item.unread {
+    background: #fef3c7;
+    border-left: 4px solid #f59e0b;
+}
+
+.notification-item.unread:hover {
+    background: #fde68a;
+}
+
+.notification-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 18px;
+}
+
+.notification-icon.booking {
+    background: #dbeafe;
+    color: #2563eb;
+}
+
+.notification-icon.overtime {
+    background: #fef3c7;
+    color: #d97706;
+}
+
+.notification-icon.cancellation {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+.notification-icon.completion {
+    background: #dcfce7;
+    color: #16a34a;
+}
+
+.notification-icon.info {
+    background: #f1f5f9;
+    color: #64748b;
+}
+
+.notification-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.notification-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0 0 4px 0;
+}
+
+.notification-message {
+    font-size: 13px;
+    color: #475569;
+    margin: 0 0 6px 0;
+    line-height: 1.4;
+}
+
+.notification-time {
+    font-size: 12px;
+    color: #94a3b8;
+    font-weight: 500;
+}
+
+.notifications-empty {
+    text-align: center;
+    padding: 48px 20px;
+    color: #64748b;
+}
+
+.notifications-empty svg {
+    width: 64px;
+    height: 64px;
+    color: #cbd5e1;
+    margin-bottom: 16px;
+}
+
+.notifications-empty p {
+    margin: 0;
+    font-size: 14px;
+}
 </style>
 
 
@@ -2318,6 +2445,13 @@ h2 {
                     onmouseout="this.style.background='rgba(255,255,255,0.12)'; this.style.transform=''"
                     title="Transactions" aria-label="Transactions">
                 <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            </button>
+            <button onclick="openNotifications()" style="position: relative; background: rgba(255,255,255,0.12); border: none; color: white; padding: 10px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; line-height: 0; cursor: pointer; transition: background 0.3s, transform 0.3s;"
+                    onmouseover="this.style.background='rgba(255,255,255,0.24)'; this.style.transform='scale(1.06)'"
+                    onmouseout="this.style.background='rgba(255,255,255,0.12)'; this.style.transform=''"
+                    title="Notifications" aria-label="Notifications">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                <span id="notificationsBadge" style="display: none; position: absolute; top: -3px; right: -3px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: #ef4444; color: white; font-size: 10px; font-weight: 800; line-height: 18px; text-align: center;">0</span>
             </button>
             <button onclick="openSettings()" style="background: rgba(255,255,255,0.12); border: none; color: white; padding: 10px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; line-height: 0; cursor: pointer; transition: background 0.3s, transform 0.3s;"
                     onmouseover="this.style.background='rgba(255,255,255,0.24)'; this.style.transform='rotate(30deg) scale(1.06)'"
@@ -2704,6 +2838,44 @@ h2 {
         </div>
         <div class="modal-footer">
             <button class="modal-button secondary" onclick="closeTransactions()">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- Notifications Modal -->
+<div class="modal-overlay" id="notificationsOverlay">
+    <div class="modal settings-modal notifications-modal" role="dialog" aria-modal="true" aria-label="Notifications">
+        <div class="modal-header">
+            <div class="modal-header-title">
+                <h3>
+                    <span class="modal-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span>
+                    <span>Notifications<span class="notifications-count" id="notificationsModalCount">0</span></span>
+                </h3>
+            </div>
+            <div class="modal-header-controls">
+                <div class="bookings-actions">
+                    <button type="button" class="action-btn" id="notificationsMarkAllBtn" title="Mark all as read">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        <span>Mark All Read</span>
+                    </button>
+                    <button type="button" class="action-btn" id="notificationsClearBtn" title="Clear all">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                        <span>Clear All</span>
+                    </button>
+                </div>
+            </div>
+            <button class="settings-close-btn" onclick="closeNotifications()" title="Close" aria-label="Close notifications">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+        </div>
+
+        <div class="modal-body" id="notificationsModalBody" style="max-height: 600px; overflow-y: auto;">
+            <div id="notificationsList">
+                <div class="bookings-empty">No notifications</div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="modal-button secondary" onclick="closeNotifications()">Close</button>
         </div>
     </div>
 </div>
@@ -3633,11 +3805,21 @@ h2 {
     }
 
     // Bicycle Selector System
-    const TOTAL_BIKES = 20;
+    let TOTAL_BIKES = 20; // Default value, will be loaded from settings
     let selectedBike = null;
     let busyBikes = new Set();
 
-    function initializeBikeSelector() {
+    async function initializeBikeSelector() {
+        // Fetch total bikes from settings
+        try {
+            const settingsRes = await fetch('/api/settings');
+            const settings = await settingsRes.json();
+            TOTAL_BIKES = parseInt(settings.total_bikes) || 20;
+        } catch (error) {
+            console.error('Failed to load bike count from settings:', error);
+            TOTAL_BIKES = 20; // Fallback to default
+        }
+
         const bikeGrid = document.getElementById('bikeGrid');
         bikeGrid.innerHTML = '';
 
@@ -4462,11 +4644,49 @@ h2 {
                         break;
 
                     case 'booking_created':
+                        // Invalidate cache and refresh
+                        invalidateCache('booking');
+                        await render();
+                        await updateBookingsBadge();
+                        
+                        // Add notification
+                        addNotification(
+                            'booking',
+                            'New Booking',
+                            `Bike #${message.data?.bike_number || '?'} booked by ${message.data?.customer_name || 'customer'}`,
+                            message.data
+                        );
+                        break;
+                    
                     case 'booking_cancelled':
                         // Invalidate cache and refresh
                         invalidateCache('booking');
                         await render();
                         await updateBookingsBadge();
+                        
+                        // Add notification
+                        addNotification(
+                            'cancellation',
+                            'Booking Cancelled',
+                            `Booking for Bike #${message.data?.bike_number || '?'} has been cancelled`,
+                            message.data
+                        );
+                        break;
+                        
+                    case 'booking_auto_cancelled':
+                        // Auto-cancelled booking
+                        invalidateCache('booking');
+                        await render();
+                        await updateBookingsBadge();
+                        await updateBikeStatuses();
+                        
+                        // Add notification
+                        addNotification(
+                            'warning',
+                            'Booking Auto-Cancelled',
+                            `Bike #${message.data?.bike_number || '?'} booking cancelled - not verified within 30 minutes`,
+                            message.data
+                        );
                         break;
                         // Refresh bookings if modal is open
                         const bookingsOverlay = document.getElementById('bookingsOverlay');
@@ -4478,10 +4698,41 @@ h2 {
                         break;
 
                     case 'ride_started':
+                        // Refresh rides list and bike statuses
+                        await render();
+                        await updateBikeStatuses();
+                        
+                        // Add notification
+                        addNotification(
+                            'info',
+                            'Ride Started',
+                            `Bike #${message.data?.bike_number || '?'} ride started`,
+                            message.data
+                        );
+                        break;
+                        
                     case 'ride_completed':
                         // Refresh rides list and bike statuses
                         await render();
                         await updateBikeStatuses();
+                        
+                        // Check for overtime
+                        const hasOvertime = message.data?.overtime_minutes > 0;
+                        if (hasOvertime) {
+                            addNotification(
+                                'overtime',
+                                'Overtime Ride Completed',
+                                `Bike #${message.data?.bike_number || '?'} returned with ${message.data?.overtime_minutes} min overtime (Fine: Ksh ${message.data?.overtime_fine || 0})`,
+                                message.data
+                            );
+                        } else {
+                            addNotification(
+                                'completion',
+                                'Ride Completed',
+                                `Bike #${message.data?.bike_number || '?'} returned - Ksh ${message.data?.total_amount || 0}`,
+                                message.data
+                            );
+                        }
                         break;
 
                     case 'bike_status_changed':
@@ -4689,6 +4940,11 @@ h2 {
             let bookings = Array.isArray(data) ? data : [];
             console.log('📊 Received bookings:', bookings.length, bookings);
 
+            // IMPORTANT: Only show CONFIRMED bookings (status = 'booked')
+            // Filter out 'pending_payment' to avoid showing unconfirmed bookings
+            bookings = bookings.filter(b => b.status === 'booked');
+            console.log('✅ Confirmed bookings (payment completed):', bookings.length);
+
             // Filter for "all" mode: only show bookings from today onwards
             if (mode === 'all') {
                 const today = bookingLocalDateString();
@@ -4696,9 +4952,11 @@ h2 {
                 console.log('📊 Filtered bookings (today onwards):', bookings.length);
             }
 
+            // Update badge with total confirmed bookings count
             const allRes = await adminFetch('/api/bookings');
             const allBookings = allRes.ok ? await allRes.json() : [];
             const confirmedCount = allBookings.filter(b => b.status === 'booked').length;
+            
             console.log('✅ Total confirmed bookings:', confirmedCount);
             document.getElementById('bookingsModalCount').textContent = confirmedCount;
             const badge = document.getElementById('bookingsBadge');
@@ -4731,14 +4989,13 @@ h2 {
                         </thead>
                         <tbody>
                             ${bookings.map(b => {
-                                const isPending = b.status === 'pending_payment';
                                 const today = bookingLocalDateString();
                                 const now = new Date();
                                 const currentMinutes = now.getHours() * 60 + now.getMinutes();
                                 
                                 // Check if booking time has arrived
                                 let canVerify = false;
-                                if (b.booking_date === today && b.start_time && !isPending) {
+                                if (b.booking_date === today && b.start_time) {
                                     const [startHour, startMin] = b.start_time.split(':').map(Number);
                                     const bookingStartMinutes = startHour * 60 + startMin;
                                     canVerify = currentMinutes >= bookingStartMinutes;
@@ -4754,9 +5011,7 @@ h2 {
                                     <td>${escapeChartText(b.booking_date)}</td>
                                     <td>${escapeChartText(timeDisplay)}</td>
                                     <td>${escapeChartText(b.duration_label || `${b.duration_hours}hr${b.duration_hours !== 1 ? 's' : ''}`)}</td>
-                                    <td>${isPending
-                                        ? '<span class="pending-badge">Awaiting Payment</span>'
-                                        : '<span class="booking-badge">📅 Booked</span>'}</td>
+                                    <td><span class="booking-badge">📅 Booked</span></td>
                                     <td>${canVerify 
                                         ? `<button type="button" class="booking-verify-btn" onclick="verifyAndStartRide(${b.id}, '${escapeChartText(b.bike)}', '${escapeChartText(b.rider_name)}', '${escapeChartText(b.phone || '')}', ${b.duration_hours}, '${escapeChartText(b.start_time || '')}')">✅ Verify</button>`
                                         : `<button type="button" class="booking-cancel-btn" onclick="cancelBooking(${b.id})">Cancel</button>`}</td>
@@ -5160,6 +5415,214 @@ h2 {
         });
     })();
 
+    // ===== NOTIFICATIONS SYSTEM =====
+    
+    // Notification storage and management
+    const NotificationStore = {
+        getAll() {
+            const stored = localStorage.getItem('notifications');
+            return stored ? JSON.parse(stored) : [];
+        },
+        
+        save(notifications) {
+            localStorage.setItem('notifications', JSON.stringify(notifications));
+            updateNotificationBadge();
+        },
+        
+        add(notification) {
+            const notifications = this.getAll();
+            notifications.unshift({
+                id: Date.now() + Math.random(),
+                ...notification,
+                timestamp: new Date().toISOString(),
+                read: false
+            });
+            // Keep only last 100 notifications
+            if (notifications.length > 100) {
+                notifications.splice(100);
+            }
+            this.save(notifications);
+        },
+        
+        markAllRead() {
+            const notifications = this.getAll();
+            notifications.forEach(n => n.read = true);
+            this.save(notifications);
+        },
+        
+        clearAll() {
+            this.save([]);
+        },
+        
+        getUnreadCount() {
+            return this.getAll().filter(n => !n.read).length;
+        }
+    };
+
+    function addNotification(type, title, message, data = {}) {
+        NotificationStore.add({
+            type,
+            title,
+            message,
+            data
+        });
+    }
+
+    function updateNotificationBadge() {
+        const unreadCount = NotificationStore.getUnreadCount();
+        const badge = document.getElementById('notificationsBadge');
+        const modalCount = document.getElementById('notificationsModalCount');
+        
+        if (badge) {
+            if (unreadCount > 0) {
+                badge.textContent = unreadCount > 99 ? '99+' : unreadCount;
+                badge.style.display = 'block';
+            } else {
+                badge.style.display = 'none';
+            }
+        }
+        
+        if (modalCount) {
+            modalCount.textContent = unreadCount;
+        }
+    }
+
+    function formatNotificationTime(timestamp) {
+        const date = new Date(timestamp);
+        const now = new Date();
+        const diffMs = now - date;
+        const diffMins = Math.floor(diffMs / 60000);
+        const diffHours = Math.floor(diffMs / 3600000);
+        const diffDays = Math.floor(diffMs / 86400000);
+        
+        if (diffMins < 1) return 'Just now';
+        if (diffMins < 60) return `${diffMins} min${diffMins > 1 ? 's' : ''} ago`;
+        if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`;
+        if (diffDays < 7) return `${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
+        
+        return date.toLocaleDateString('en-GB', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+    }
+
+    function getNotificationIcon(type) {
+        const icons = {
+            booking: '📅',
+            overtime: '⏰',
+            cancellation: '❌',
+            completion: '✅',
+            payment: '💰',
+            warning: '⚠️',
+            info: 'ℹ️'
+        };
+        return icons[type] || icons.info;
+    }
+
+    function renderNotifications() {
+        const notifications = NotificationStore.getAll();
+        const container = document.getElementById('notificationsList');
+        
+        if (!container) return;
+        
+        if (notifications.length === 0) {
+            container.innerHTML = `
+                <div class="notifications-empty">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                        <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                    </svg>
+                    <p>No notifications yet</p>
+                </div>
+            `;
+            return;
+        }
+        
+        container.innerHTML = notifications.map(n => {
+            const readClass = n.read ? 'read' : 'unread';
+            const icon = getNotificationIcon(n.type);
+            
+            return `
+                <div class="notification-item ${readClass}" data-id="${n.id}">
+                    <div class="notification-icon ${n.type}">
+                        ${icon}
+                    </div>
+                    <div class="notification-content">
+                        <h4 class="notification-title">${escapeChartText(n.title)}</h4>
+                        <p class="notification-message">${escapeChartText(n.message)}</p>
+                        <span class="notification-time">${formatNotificationTime(n.timestamp)}</span>
+                    </div>
+                </div>
+            `;
+        }).join('');
+        
+        // Add click handlers to mark as read
+        container.querySelectorAll('.notification-item.unread').forEach(item => {
+            item.addEventListener('click', function() {
+                const id = parseFloat(this.dataset.id);
+                const notifications = NotificationStore.getAll();
+                const notification = notifications.find(n => n.id === id);
+                if (notification) {
+                    notification.read = true;
+                    NotificationStore.save(notifications);
+                    renderNotifications();
+                }
+            });
+        });
+    }
+
+    async function openNotifications() {
+        document.getElementById('notificationsOverlay').style.display = 'flex';
+        renderNotifications();
+        updateNotificationBadge();
+    }
+
+    function closeNotifications() {
+        document.getElementById('notificationsOverlay').style.display = 'none';
+    }
+
+    // Initialize notification controls
+    (function initNotificationsOverlay() {
+        const overlay = document.getElementById('notificationsOverlay');
+        if (!overlay) return;
+        
+        const markAllBtn = document.getElementById('notificationsMarkAllBtn');
+        if (markAllBtn) {
+            markAllBtn.addEventListener('click', () => {
+                NotificationStore.markAllRead();
+                renderNotifications();
+            });
+        }
+        
+        const clearBtn = document.getElementById('notificationsClearBtn');
+        if (clearBtn) {
+            clearBtn.addEventListener('click', async () => {
+                const confirmed = await Modal.confirm(
+                    'Are you sure you want to clear all notifications? This cannot be undone.',
+                    'Clear All Notifications'
+                );
+                if (confirmed) {
+                    NotificationStore.clearAll();
+                    renderNotifications();
+                }
+            });
+        }
+        
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay) closeNotifications();
+        });
+        
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && overlay.style.display === 'flex') closeNotifications();
+        });
+    })();
+
+    // Update badge on page load
+    updateNotificationBadge();
+
     async function saveSettings() {
         const saveBtn = document.getElementById('saveSettingsBtn');
         
@@ -5309,6 +5772,9 @@ h2 {
             // Reload rides to reflect new rate
             invalidateCache('ride');
             await render();
+            
+            // Reinitialize bike selector to reflect new total
+            await initializeBikeSelector();
         } catch (error) {
             await Modal.error('Failed to save settings: ' + error.message);
         } finally {

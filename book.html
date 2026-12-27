@@ -581,22 +581,103 @@
 
     async function pollForPayment(reference, amount, phone) {
         userCancelled = false;
-        const deadline = Date.now() + 5 * 60 * 1000;
+        const deadline = Date.now() + 5 * 60 * 1000; // 5 minutes
+        let lastError = null;
+        
         while (Date.now() < deadline && !userCancelled) {
             try {
                 const result = await verifyPayment(reference);
+                
                 if (result.status === 'success') {
                     closeWaiting();
+                    pendingBookingId = null; // Clear after successful payment
                     return result;
                 }
+                
                 if (result.status === 'failed' || result.status === 'abandoned') {
-                    closeWaiting();
-                    throw new Error(result.message || 'M-Pesa payment was not completed. Please try again.');
+                    // Payment failed - show error but keep modal open
+                    const errorMsg = result.message || result.gateway_response || 'Payment failed';
+                    document.getElementById('waitingMessage').innerHTML = `
+                        <div style="background: #fee2e2; border: 1px solid #fca5a5; padding: 14px; border-radius: 8px; margin-bottom: 12px;">
+                            <div style="color: #991b1b; font-weight: 600; margin-bottom: 6px;">❌ Payment Failed</div>
+                            <div style="color: #991b1b; font-size: 14px;">${escapeHtml(errorMsg)}</div>
+                        </div>
+                        <div style="color: #475569; font-size: 14px;">
+                            <strong>Possible reasons:</strong><br>
+                            • Insufficient M-Pesa balance<br>
+                            • Wrong M-Pesa PIN entered<br>
+                            • Transaction was cancelled<br>
+                            • Network timeout
+                        </div>
+                    `;
+                    
+                    // Change button text to allow retry or cancel
+                    const cancelBtn = document.getElementById('cancelWaitingBtn');
+                    cancelBtn.textContent = 'Cancel Booking';
+                    cancelBtn.style.background = '#dc2626';
+                    
+                    // Add retry button
+                    let retryBtn = document.getElementById('retryPaymentBtn');
+                    if (!retryBtn) {
+                        retryBtn = document.createElement('button');
+                        retryBtn.id = 'retryPaymentBtn';
+                        retryBtn.textContent = 'Retry Payment';
+                        retryBtn.style.cssText = 'background: #16a34a; color: white; padding: 12px 24px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; margin-right: 10px;';
+                        retryBtn.onclick = async () => {
+                            if (!pendingBookingId) {
+                                showError('Booking session expired. Please create a new booking.');
+                                closeWaiting();
+                                return;
+                            }
+                            
+                            // Retry payment
+                            document.getElementById('waitingMessage').innerHTML = 
+                                `An M-Pesa prompt has been sent to <strong>${escapeHtml(phone)}</strong>.<br>Enter your M-Pesa PIN to pay <strong>${escapeHtml(formatMoney(amount))}</strong>.`;
+                            retryBtn.remove();
+                            cancelBtn.textContent = 'I\'ll Pay Later';
+                            cancelBtn.style.background = '';
+                            
+                            try {
+                                const chargeRes = await fetch(`/api/bookings/${pendingBookingId}/charge`, { method: 'POST' });
+                                const charge = await chargeRes.json().catch(() => ({}));
+                                if (!chargeRes.ok) {
+                                    showError(charge.error || 'Failed to restart payment');
+                                    closeWaiting();
+                                    return;
+                                }
+                                
+                                // Restart polling with new reference
+                                const newResult = await pollForPayment(charge.reference, amount, phone);
+                                await showTicketModal(newResult);
+                            } catch (err) {
+                                showError(err.message);
+                                closeWaiting();
+                            }
+                        };
+                        cancelBtn.parentNode.insertBefore(retryBtn, cancelBtn);
+                    }
+                    
+                    // Wait for user action (retry or cancel)
+                    return new Promise((resolve, reject) => {
+                        const originalCancel = cancelBtn.onclick;
+                        cancelBtn.onclick = () => {
+                            userCancelled = true;
+                            cancelBtn.onclick = originalCancel;
+                            if (retryBtn) retryBtn.remove();
+                            reject(new Error('Payment cancelled by user. The booking has not been confirmed. Please try again when you have sufficient M-Pesa balance.'));
+                        };
+                    });
                 }
+                
             } catch (err) {
-                if (err.message.includes('M-Pesa payment was not completed')) throw err;
-                // transient verification errors while Paystack processes — keep polling
+                lastError = err;
+                // Transient verification errors while Paystack processes — keep polling
+                if (err.message && (err.message.includes('Payment cancelled') || err.message.includes('M-Pesa payment was not completed'))) {
+                    throw err;
+                }
             }
+            
+            // Wait before next poll
             await new Promise(resolve => {
                 let done = false;
                 const finish = () => {
@@ -613,14 +694,19 @@
             });
         }
 
-        // Final check in case the user paid just before cancelling
+        // Timeout reached
+        closeWaiting();
+        
+        // Try one final verification
         try {
             const finalResult = await verifyPayment(reference);
-            closeWaiting();
-            if (finalResult.status === 'success') return finalResult;
+            if (finalResult.status === 'success') {
+                pendingBookingId = null;
+                return finalResult;
+            }
         } catch (e) { /* ignore */ }
-        closeWaiting();
-        throw new Error('Payment was not completed. You can retry to pay with M-Pesa.');
+        
+        throw new Error('Payment verification timeout. If you completed the payment, you can retrieve your ticket using the M-Pesa code in "Lost Ticket" section below.');
     }
 
     async function showTicketModal(data) {

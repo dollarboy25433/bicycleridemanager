@@ -128,6 +128,7 @@ function mapRideRow(row) {
         phone: row.phone,
         national_id: row.national_id,
         bike: row.bike,
+        bike_number: row.bike,
         start: Number(row.start),
         end: row.end === null || row.end === undefined ? null : Number(row.end),
         payment: Number(row.payment) || 0,
@@ -234,9 +235,11 @@ function mapBookingRow(row) {
     return {
         id: Number(row.id),
         bike: row.bike,
+        bike_number: row.bike,
         rider_name: row.rider_name,
         phone: row.phone || '',
         booking_date: row.booking_date,
+        start_time: row.start_time || null,
         duration_hours: durationHours,
         duration_label: `Booked for ${formatBookingDuration(durationHours)}`,
         amount: Number(row.amount) || 0,
@@ -839,7 +842,18 @@ app.get("/api/payments/verify/:reference", async (req, res) => {
 
         if (txStatus !== 'success') {
             await db.run("UPDATE payments SET status = ? WHERE reference = ?", [txStatus || 'failed', reference]);
-            return res.json({ status: txStatus || 'failed', reference, message: verification.gateway_response || 'Payment was not completed' });
+            
+            // Extract detailed error message
+            const gatewayResponse = verification.gateway_response || 'Payment was not completed';
+            const detailedMessage = verification.message || gatewayResponse;
+            
+            return res.json({ 
+                status: txStatus || 'failed', 
+                reference, 
+                message: detailedMessage,
+                gateway_response: gatewayResponse,
+                reason: verification.message || 'Unknown reason'
+            });
         }
 
         if (Math.abs(paidAmount - Number(expectedAmount)) > 0.01 || paidCurrency !== currency) {
@@ -975,6 +989,7 @@ app.patch("/api/settings/:key", async (req, res) => {
         }
 
         // Handle total_bikes setting - add or remove bikes
+        // Handle total_bikes setting - add or remove bikes
         if (key === 'total_bikes') {
             const newTotal = parseInt(value);
             if (isNaN(newTotal) || newTotal < 1 || newTotal > 100) {
@@ -984,47 +999,62 @@ app.patch("/api/settings/:key", async (req, res) => {
             // Get current bikes
             const currentBikes = await db.all('SELECT "number", status FROM bikes ORDER BY CAST("number" AS INTEGER)');
             const currentTotal = currentBikes.length;
+            
+            // Check if any bikes are in protected states (busy, booked, repair)
+            const protectedBikes = currentBikes.filter(bike => 
+                ['busy', 'booked', 'repair'].includes(bike.status)
+            );
+            
+            if (protectedBikes.length > 0) {
+                const protectedList = protectedBikes.map(b => 
+                    `Bike ${b.number} (${b.status})`
+                ).join(', ');
+                
+                return res.status(400).json({ 
+                    error: `Cannot change total bikes while some bikes are in use, booked, or under repair. Protected bikes: ${protectedList}`,
+                    protected_bikes: protectedBikes.map(b => ({
+                        number: b.number,
+                        status: b.status
+                    }))
+                });
+            }
+            
+            // Get existing bike numbers
+            const existingNumbers = new Set(currentBikes.map(b => parseInt(b.number)));
 
             if (newTotal > currentTotal) {
-                // Add new bikes
-                for (let i = currentTotal + 1; i <= newTotal; i++) {
-                    await db.run('INSERT INTO bikes ("number", status) VALUES (?, ?)', [String(i), 'available']);
-                }
-            } else if (newTotal < currentTotal) {
-                // Remove bikes from the end (only if not in use)
-                const bikesToRemove = currentBikes.slice(newTotal);
-                let removedCount = 0;
-                let warnings = [];
-
-                for (const bike of bikesToRemove) {
-                    // Check if bike is in use (has active rides or bookings)
-                    const [activeRides, activeBookings] = await Promise.all([
-                        db.all('SELECT id FROM rides WHERE bike = ? AND status = ?', [bike.number, 'active']),
-                        db.all('SELECT id FROM bookings WHERE LOWER(TRIM(bike)) = ? AND status IN (?, ?)', 
-                            [bike.number.toLowerCase().trim(), 'booked', 'pending_payment'])
-                    ]);
-
-                    if (activeRides.length === 0 && activeBookings.length === 0 && bike.status !== 'booked') {
-                        // Safe to remove
-                        await db.run('DELETE FROM bikes WHERE "number" = ?', [bike.number]);
-                        removedCount++;
-                    } else {
-                        warnings.push(`Bike ${bike.number} is in use and cannot be removed`);
+                // Add new bikes - check for gaps first
+                const bikesNeeded = newTotal - currentTotal;
+                let addedCount = 0;
+                
+                for (let i = 1; i <= newTotal && addedCount < bikesNeeded; i++) {
+                    if (!existingNumbers.has(i)) {
+                        // This number is missing, add it
+                        await db.run(
+                            'INSERT INTO bikes ("number", status) VALUES (?, ?) ON CONFLICT("number") DO NOTHING',
+                            [String(i), 'available']
+                        );
+                        addedCount++;
                     }
                 }
-
-                if (warnings.length > 0) {
-                    // Save the setting with the actual count
-                    const actualTotal = currentTotal - removedCount;
-                    await db.run(
-                        'INSERT INTO settings ("key", "value") VALUES (?, ?) ON CONFLICT("key") DO UPDATE SET "value" = excluded."value"',
-                        [key, String(actualTotal)]
-                    );
-                    return res.json({ 
-                        message: `Removed ${removedCount} bikes. ${warnings.length} bikes could not be removed.`,
-                        warning: warnings.join('. '),
-                        actual_total: actualTotal
+            } else if (newTotal < currentTotal) {
+                // Remove bikes from the end (only available, sold, or unavailable)
+                const bikesToRemove = currentBikes.slice(newTotal);
+                
+                // Double-check: should not happen since we checked above, but be safe
+                const protectedInRemoval = bikesToRemove.filter(bike => 
+                    ['busy', 'booked', 'repair'].includes(bike.status)
+                );
+                
+                if (protectedInRemoval.length > 0) {
+                    return res.status(400).json({ 
+                        error: "Cannot remove bikes that are in use, booked, or under repair" 
                     });
+                }
+                
+                // Remove bikes (only available, sold, or unavailable are left)
+                for (const bike of bikesToRemove) {
+                    await db.run('DELETE FROM bikes WHERE "number" = ?', [bike.number]);
                 }
             }
 
@@ -1034,7 +1064,10 @@ app.patch("/api/settings/:key", async (req, res) => {
                 [key, value]
             );
 
-            return res.json({ message: `Total bikes updated to ${newTotal}` });
+            return res.json({ 
+                message: `Total bikes updated to ${newTotal}`,
+                note: 'All bikes must be available, sold, or unavailable to change bike count. Bikes in use, booked, or under repair will prevent changes.'
+            });
         }
 
         await db.run(
@@ -1062,7 +1095,8 @@ app.get("/api/bikes", async (req, res) => {
             db.all('SELECT "number", status, note FROM bikes ORDER BY CAST("number" AS INTEGER)'),
             isValidDateString(date)
                 ? db.all(
-                    'SELECT * FROM bookings WHERE status IN (\'booked\', \'pending_payment\') AND booking_date = ?',
+                    // ONLY show confirmed bookings (status = 'booked'), NOT pending_payment
+                    'SELECT * FROM bookings WHERE status = \'booked\' AND booking_date = ?',
                     [date]
                 )
                 : Promise.resolve([])
@@ -1120,7 +1154,7 @@ app.get("/api/bikes", async (req, res) => {
                 number: row.number,
                 status,
                 base_status: row.status,
-                reserved: Boolean(booking && booking.status === 'pending_payment'),
+                reserved: false, // No longer track pending_payment as reserved
                 note: admin && booking
                     ? `Booked by ${booking.rider_name} ${booking.start_time ? booking.start_time + '-' + Math.floor((Number(booking.start_time.split(':')[0]) * 60 + Number(booking.start_time.split(':')[1]) + booking.duration_hours * 60) / 60) + ':' + String(Math.floor((Number(booking.start_time.split(':')[0]) * 60 + Number(booking.start_time.split(':')[1]) + booking.duration_hours * 60) % 60)).padStart(2, '0') : ''} for ${formatBookingDuration(booking.duration_hours)}`
                     : publicNote,
@@ -1668,7 +1702,13 @@ app.delete("/api/bookings/:id", async (req, res) => {
         if (app.locals.broadcastToAdmins) {
             app.locals.broadcastToAdmins({
                 type: 'booking_cancelled',
-                data: { id, bike: booking.bike, booking_date: booking.booking_date }
+                data: { 
+                    id, 
+                    bike: booking.bike, 
+                    bike_number: booking.bike,
+                    rider_name: booking.rider_name,
+                    booking_date: booking.booking_date 
+                }
             });
         }
 
@@ -1837,7 +1877,8 @@ async function startBookingMonitor() {
                             type: 'booking_auto_cancelled',
                             data: { 
                                 id: booking.id, 
-                                bike: booking.bike, 
+                                bike: booking.bike,
+                                bike_number: booking.bike,
                                 rider_name: booking.rider_name,
                                 reason: 'No-show (30+ minutes past start time)'
                             }
