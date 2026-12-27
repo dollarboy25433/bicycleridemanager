@@ -164,6 +164,10 @@ async function initPostgres() {
             paid_at TIMESTAMP
         );
         ALTER TABLE payments ADD COLUMN IF NOT EXISTS booking_id INTEGER;
+        ALTER TABLE payments ADD COLUMN IF NOT EXISTS payment_type TEXT;
+        ALTER TABLE payments ADD COLUMN IF NOT EXISTS customer_name TEXT;
+        ALTER TABLE payments ADD COLUMN IF NOT EXISTS customer_phone TEXT;
+        ALTER TABLE payments ADD COLUMN IF NOT EXISTS mpesa_code TEXT;
         CREATE TABLE IF NOT EXISTS bookings (
             id SERIAL PRIMARY KEY,
             bike TEXT NOT NULL,
@@ -321,6 +325,10 @@ async function initSqlite() {
         const paymentsInfo = sqliteDb.exec("PRAGMA table_info(payments)");
         const paymentCols = (paymentsInfo[0]?.values || []).map(col => col[1]);
         if (!paymentCols.includes('booking_id')) sqliteDb.run('ALTER TABLE payments ADD COLUMN booking_id INTEGER');
+        if (!paymentCols.includes('payment_type')) sqliteDb.run('ALTER TABLE payments ADD COLUMN payment_type TEXT');
+        if (!paymentCols.includes('customer_name')) sqliteDb.run('ALTER TABLE payments ADD COLUMN customer_name TEXT');
+        if (!paymentCols.includes('customer_phone')) sqliteDb.run('ALTER TABLE payments ADD COLUMN customer_phone TEXT');
+        if (!paymentCols.includes('mpesa_code')) sqliteDb.run('ALTER TABLE payments ADD COLUMN mpesa_code TEXT');
         const bookingsInfo = sqliteDb.exec("PRAGMA table_info(bookings)");
         const bookingCols = (bookingsInfo[0]?.values || []).map(col => col[1]);
         for (const [col, def] of [['amount', 'REAL DEFAULT 0'], ['payment_reference', 'TEXT'], ['ticket_code', 'TEXT']]) {

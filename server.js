@@ -1129,23 +1129,96 @@ app.get("/api/payments", async (req, res) => {
     try {
         if (!await requireAdmin(req, res)) return;
         const date = String(req.query.date || '').trim();
-        let rows;
+        let payments = [];
         
         if (date) {
             if (!isValidDateString(date)) {
                 return res.status(400).json({ error: "Invalid date format (use YYYY-MM-DD)" });
             }
-            // Filter by date (match the date portion of created_at)
-            rows = await db.all(
+            // Get payments from payments table
+            const paymentRows = await db.all(
                 `SELECT * FROM payments WHERE DATE(created_at) = ? ORDER BY created_at DESC`,
                 [date]
             );
+            
+            // Get completed rides for the date (cash payments not in payments table)
+            const rideRows = await db.all(
+                `SELECT * FROM rides WHERE status = 'completed' AND DATE(created_at) = ? ORDER BY created_at DESC`,
+                [date]
+            );
+            
+            // Get booked bookings for the date
+            const bookingRows = await db.all(
+                `SELECT * FROM bookings WHERE status = 'booked' AND DATE(created_at) = ? ORDER BY created_at DESC`,
+                [date]
+            );
+            
+            payments = [...paymentRows, ...rideRows.map(r => ({
+                reference: r.payment_reference || `RIDE-${r.id}`,
+                ride_id: r.id,
+                amount: r.payment,
+                payment_type: 'ride',
+                customer_name: r.name,
+                customer_phone: r.phone,
+                payment_method: r.payment_method || 'cash',
+                mpesa_code: r.payment_reference,
+                status: 'completed',
+                created_at: r.created_at
+            })), ...bookingRows.map(b => ({
+                reference: b.payment_reference || b.ticket_code || `BOOK-${b.id}`,
+                booking_id: b.id,
+                amount: b.amount,
+                payment_type: 'booking',
+                customer_name: b.rider_name,
+                customer_phone: b.phone,
+                payment_method: 'mpesa',
+                mpesa_code: b.payment_reference,
+                status: 'completed',
+                created_at: b.created_at
+            }))];
         } else {
-            // Return all payments
-            rows = await db.all('SELECT * FROM payments ORDER BY created_at DESC');
+            // Get all payments from payments table
+            const paymentRows = await db.all('SELECT * FROM payments ORDER BY created_at DESC');
+            
+            // Get all completed rides (cash payments not in payments table)
+            const rideRows = await db.all(
+                `SELECT * FROM rides WHERE status = 'completed' ORDER BY created_at DESC`
+            );
+            
+            // Get all booked bookings
+            const bookingRows = await db.all(
+                `SELECT * FROM bookings WHERE status = 'booked' ORDER BY created_at DESC`
+            );
+            
+            payments = [...paymentRows, ...rideRows.map(r => ({
+                reference: r.payment_reference || `RIDE-${r.id}`,
+                ride_id: r.id,
+                amount: r.payment,
+                payment_type: 'ride',
+                customer_name: r.name,
+                customer_phone: r.phone,
+                payment_method: r.payment_method || 'cash',
+                mpesa_code: r.payment_reference,
+                status: 'completed',
+                created_at: r.created_at
+            })), ...bookingRows.map(b => ({
+                reference: b.payment_reference || b.ticket_code || `BOOK-${b.id}`,
+                booking_id: b.id,
+                amount: b.amount,
+                payment_type: 'booking',
+                customer_name: b.rider_name,
+                customer_phone: b.phone,
+                payment_method: 'mpesa',
+                mpesa_code: b.payment_reference,
+                status: 'completed',
+                created_at: b.created_at
+            }))];
         }
         
-        res.json(rows);
+        // Sort by date descending
+        payments.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+        
+        res.json(payments);
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
