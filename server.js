@@ -139,7 +139,7 @@ function mapRideRow(row) {
     };
 }
 
-const RIDE_COLUMNS = '"id", "name", "phone", "national_id", "bike", "start", "end", "payment", "status", "created_at", "email", "payment_method", "payment_reference"';
+const RIDE_COLUMNS = '"id", "name", "phone", "national_id", "bike", "start", "end", "payment", "status", "created_at", "email", "payment_method", "payment_reference", "booked_duration_hours", "booking_start_time", "overtime_minutes", "overtime_fine"';
 
 async function getSetting(key) {
     const row = await db.get('SELECT "value" FROM settings WHERE "key" = ?', [key]);
@@ -331,12 +331,39 @@ async function finalizeRide(rideId, end, payment, method = 'cash', reference = n
         ? generateReference('CASH', rideId)
         : generateReference('PAYSTACK', rideId));
 
+    // Calculate overtime fine if ride was from a booking
+    let overtimeMinutes = 0;
+    let overtimeFine = 0;
+    
+    if (ride.booked_duration_hours && ride.booking_start_time) {
+        // Parse booking start time
+        const [startHour, startMin] = ride.booking_start_time.split(':').map(Number);
+        const bookingStartTime = new Date(ride.start);
+        bookingStartTime.setHours(startHour, startMin, 0, 0);
+        
+        // Calculate expected end time
+        const expectedEndTime = bookingStartTime.getTime() + (ride.booked_duration_hours * 60 * 60 * 1000);
+        
+        // Calculate actual overtime
+        if (end > expectedEndTime) {
+            overtimeMinutes = Math.ceil((end - expectedEndTime) / (60 * 1000));
+            overtimeFine = overtimeMinutes * 5; // Ksh 5 per minute
+        }
+    }
+
+    // Add overtime fine to payment
+    const totalPayment = Number(payment) + overtimeFine;
+
     await db.run(
-        'UPDATE rides SET "end" = ?, "payment" = ?, "status" = \'completed\', "payment_method" = ?, "payment_reference" = ? WHERE "id" = ?',
-        [end, Number(payment), paymentMethod, paymentRef, rideId]
+        'UPDATE rides SET "end" = ?, "payment" = ?, "status" = \'completed\', "payment_method" = ?, "payment_reference" = ?, "overtime_minutes" = ?, "overtime_fine" = ? WHERE "id" = ?',
+        [end, totalPayment, paymentMethod, paymentRef, overtimeMinutes, overtimeFine, rideId]
     );
     
-    return { ride: await getRideById(rideId) };
+    return { 
+        ride: await getRideById(rideId), 
+        overtime_minutes: overtimeMinutes,
+        overtime_fine: overtimeFine
+    };
 }
 
 // Confirm a paid booking and issue its ride ticket
@@ -623,7 +650,11 @@ app.patch("/api/rides/:id/stop", async (req, res) => {
             });
         }
 
-        res.json(result.ride);
+        res.json({ 
+            ...result.ride, 
+            overtime_minutes: result.overtime_minutes,
+            overtime_fine: result.overtime_fine
+        });
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
@@ -1502,6 +1533,82 @@ app.post("/api/bookings/:id/charge", async (req, res) => {
                 reference
             });
         }
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Start a ride from a verified booking (admin only)
+app.post("/api/bookings/:id/start-ride", async (req, res) => {
+    try {
+        if (!await requireAdmin(req, res)) return;
+        const id = parseInt(req.params.id, 10);
+        if (!Number.isFinite(id)) return res.status(400).json({ error: "Invalid booking id" });
+
+        const booking = await db.get('SELECT * FROM bookings WHERE "id" = ? AND status = \'booked\'', [id]);
+        if (!booking) return res.status(404).json({ error: "Booking not found or not paid" });
+
+        const { name, phone, bike, booked_duration_hours, start_time } = req.body;
+        
+        if (!name || !bike) {
+            return res.status(400).json({ error: "Name and bike are required" });
+        }
+
+        // Check if booking time has arrived
+        const today = localDateString();
+        if (booking.booking_date !== today) {
+            return res.status(400).json({ error: "Cannot start ride - booking is not for today" });
+        }
+
+        if (booking.start_time) {
+            const now = new Date();
+            const currentMinutes = now.getHours() * 60 + now.getMinutes();
+            const [startHour, startMin] = booking.start_time.split(':').map(Number);
+            const bookingStartMinutes = startHour * 60 + startMin;
+            
+            if (currentMinutes < bookingStartMinutes) {
+                return res.status(400).json({ error: "Cannot start ride - booking time has not arrived yet" });
+            }
+        }
+
+        // Check if bike is already on an active ride
+        const activeRide = await db.get(
+            'SELECT "id" FROM rides WHERE status = \'active\' AND LOWER(TRIM("bike")) IN (?, ?) LIMIT 1',
+            [bike, normalizeBikeNumber(bike)]
+        );
+        if (activeRide) {
+            return res.status(400).json({ error: "This bicycle is already on an active ride" });
+        }
+
+        // Start the ride
+        const startTimestamp = Date.now();
+        const inserted = await db.get(
+            'INSERT INTO rides ("name", "phone", "bike", "start", status, payment_method, booked_duration_hours, booking_start_time) VALUES (?, ?, ?, ?, \'active\', \'cash\', ?, ?) RETURNING "id"',
+            [name, phone || null, bike, startTimestamp, booked_duration_hours || null, start_time || null]
+        );
+
+        if (!inserted || inserted.id === undefined) {
+            return res.status(500).json({ error: "Failed to start ride" });
+        }
+
+        // Mark booking as used
+        await db.run('UPDATE bookings SET status = \'used\' WHERE "id" = ?', [id]);
+
+        // Update bike status to in-use
+        await db.run('UPDATE bikes SET status = \'available\' WHERE CAST("number" AS INTEGER) = ?', [Number(bike)]);
+
+        const rideRow = await db.get(`SELECT ${RIDE_COLUMNS} FROM rides WHERE "id" = ?`, [inserted.id]);
+        const rideData = mapRideRow(rideRow);
+
+        // Broadcast to all admin dashboards
+        if (app.locals.broadcastToAdmins) {
+            app.locals.broadcastToAdmins({
+                type: 'ride_started',
+                data: rideData
+            });
+        }
+
+        res.json({ ...rideData, message: "Ride started successfully from booking" });
     } catch (error) {
         res.status(500).json({ error: error.message });
     }

@@ -140,7 +140,11 @@ async function initPostgres() {
             ADD COLUMN IF NOT EXISTS national_id TEXT,
             ADD COLUMN IF NOT EXISTS email TEXT,
             ADD COLUMN IF NOT EXISTS payment_method TEXT DEFAULT 'cash',
-            ADD COLUMN IF NOT EXISTS payment_reference TEXT;
+            ADD COLUMN IF NOT EXISTS payment_reference TEXT,
+            ADD COLUMN IF NOT EXISTS booked_duration_hours DOUBLE PRECISION,
+            ADD COLUMN IF NOT EXISTS booking_start_time TEXT,
+            ADD COLUMN IF NOT EXISTS overtime_minutes INTEGER DEFAULT 0,
+            ADD COLUMN IF NOT EXISTS overtime_fine DOUBLE PRECISION DEFAULT 0;
         UPDATE rides SET payment_method = 'cash' WHERE payment_method IS NULL;
         UPDATE rides SET payment_reference = 'CASH-LEGACY-' || id WHERE status = 'completed' AND payment_reference IS NULL;
         CREATE TABLE IF NOT EXISTS settings (
@@ -268,7 +272,11 @@ async function initSqlite() {
             ['national_id', 'TEXT'],
             ['email', 'TEXT'],
             ['payment_method', "TEXT DEFAULT 'cash'"],
-            ['payment_reference', 'TEXT']
+            ['payment_reference', 'TEXT'],
+            ['booked_duration_hours', 'REAL'],
+            ['booking_start_time', 'TEXT'],
+            ['overtime_minutes', 'INTEGER DEFAULT 0'],
+            ['overtime_fine', 'REAL DEFAULT 0']
         ];
         for (const [col, definition] of migrations) {
             if (!existingCols.includes(col)) {
