@@ -1417,6 +1417,80 @@ app.post("/api/ocr", express.json({ limit: '10mb' }), (req, res) => {
     }
 });
 
+// Generate QR code endpoint
+app.post("/api/generate-qr", express.json(), async (req, res) => {
+    try {
+        const { data } = req.body;
+        
+        if (!data) {
+            return res.status(400).json({ success: false, error: 'No data provided' });
+        }
+        
+        // Generate QR code as data URL
+        const qrDataUrl = await QRCode.toDataURL(data, {
+            width: 300,
+            margin: 2,
+            color: {
+                dark: '#000000',
+                light: '#ffffff'
+            }
+        });
+        
+        res.json({
+            success: true,
+            qr: qrDataUrl
+        });
+    } catch (error) {
+        console.error('QR generation error:', error);
+        res.status(500).json({
+            success: false,
+            error: error.message
+        });
+    }
+});
+
+// Student management endpoints
+app.get("/api/students", async (req, res) => {
+    try {
+        const students = await db.all("SELECT * FROM students ORDER BY created_at DESC LIMIT 100", []);
+        res.json({ success: true, students });
+    } catch (error) {
+        console.error('Get students error:', error);
+        res.status(500).json({ success: false, error: error.message });
+    }
+});
+
+app.post("/api/students", express.json(), async (req, res) => {
+    try {
+        const { name, reg_number, phone, course } = req.body;
+        
+        if (!name || !reg_number || !phone) {
+            return res.status(400).json({ success: false, error: 'Name, reg_number, and phone are required' });
+        }
+        
+        const result = await db.run(
+            "INSERT INTO students (name, reg_number, phone, course, created_at) VALUES (?, ?, ?, ?, ?)",
+            [name, reg_number, phone, course || null, new Date().toISOString()]
+        );
+        
+        res.json({ success: true, id: result.lastID || result.rows?.[0]?.id });
+    } catch (error) {
+        console.error('Save student error:', error);
+        res.status(500).json({ success: false, error: error.message });
+    }
+});
+
+app.delete("/api/students/:id", async (req, res) => {
+    try {
+        const { id } = req.params;
+        await db.run("DELETE FROM students WHERE id = ?", [id]);
+        res.json({ success: true });
+    } catch (error) {
+        console.error('Delete student error:', error);
+        res.status(500).json({ success: false, error: error.message });
+    }
+});
+
 // Get server IP address for QR code
 app.get("/api/server-ip", (req, res) => {
     const ipInfo = getLocalIPAddress();

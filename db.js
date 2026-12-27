@@ -185,6 +185,18 @@ async function initPostgres() {
         CREATE UNIQUE INDEX IF NOT EXISTS idx_bookings_unique_active 
             ON bookings (LOWER(TRIM(bike)), booking_date, status) 
             WHERE status IN ('booked', 'pending_payment');
+        CREATE TABLE IF NOT EXISTS students (
+            id SERIAL PRIMARY KEY,
+            name TEXT NOT NULL,
+            reg_number TEXT NOT NULL UNIQUE,
+            phone TEXT NOT NULL,
+            course TEXT,
+            qr_code TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_students_reg ON students (reg_number);
+        CREATE INDEX IF NOT EXISTS idx_students_phone ON students (phone);
         INSERT INTO settings ("key", "value") VALUES ('rate_per_hour', '50'), ('auth_pin', '9198')
             ON CONFLICT ("key") DO NOTHING;
     `);
@@ -307,6 +319,21 @@ async function initSqlite() {
     sqliteDb.run(`CREATE UNIQUE INDEX IF NOT EXISTS idx_bookings_unique_active 
         ON bookings (LOWER(TRIM(bike)), booking_date, status) 
         WHERE status IN ('booked', 'pending_payment')`);
+
+    sqliteDb.run(`
+        CREATE TABLE IF NOT EXISTS students (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            reg_number TEXT NOT NULL UNIQUE,
+            phone TEXT NOT NULL,
+            course TEXT,
+            qr_code TEXT,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+    `);
+    sqliteDb.run('CREATE INDEX IF NOT EXISTS idx_students_reg ON students (reg_number)');
+    sqliteDb.run('CREATE INDEX IF NOT EXISTS idx_students_phone ON students (phone)');
 
     sqliteDb.run("INSERT OR IGNORE INTO settings (\"key\", \"value\") VALUES ('rate_per_hour', '50')");
     sqliteDb.run("INSERT OR IGNORE INTO settings (\"key\", \"value\") VALUES ('auth_pin', '9198')");
