@@ -1414,71 +1414,154 @@ app.get("/book", (req, res) => {
     res.sendFile(path.join(__dirname, "book.html"));
 });
 
-// OCR endpoint using Python
-app.post("/api/ocr", express.json({ limit: '10mb' }), (req, res) => {
+// Gemini AI Scanner endpoint
+app.post("/api/gemini-scan", express.json({ limit: '10mb' }), async (req, res) => {
     try {
         const { image } = req.body;
 
         if (!image) {
-            return res.status(400).json({ error: 'No image data provided' });
+            return res.status(400).json({ success: false, error: 'No image data provided' });
         }
 
-        // Spawn Python process (respect PYTHON_BIN; prefer python3 on Linux)
-        const pythonBin = process.env.PYTHON_BIN || (process.platform === 'win32' ? 'python' : 'python3');
-        const python = spawn(pythonBin, ['ocr_service.py'], { cwd: __dirname });
-
-        let outputData = '';
-        let errorData = '';
-
-        // Send image data to Python script
-        python.stdin.write(JSON.stringify({ image }));
-        python.stdin.end();
-
-        // Collect output
-        python.stdout.on('data', (data) => {
-            outputData += data.toString();
-        });
-
-        python.stderr.on('data', (data) => {
-            errorData += data.toString();
-            console.error('Python OCR stderr:', data.toString());
-        });
-
-        // Handle completion
-        python.on('close', (code) => {
-            if (code !== 0) {
-                console.error('Python OCR error:', errorData);
-                return res.status(500).json({
-                    error: 'OCR processing failed',
-                    details: errorData
-                });
-            }
-
-            try {
-                const result = JSON.parse(outputData);
-                res.json(result);
-            } catch (parseError) {
-                console.error('Failed to parse Python output:', outputData);
-                res.status(500).json({
-                    error: 'Failed to parse OCR result',
-                    details: parseError.message
-                });
-            }
-        });
-
-        // Handle errors
-        python.on('error', (err) => {
-            console.error('Failed to start Python process:', err);
-            res.status(500).json({
-                error: 'Failed to start OCR service',
-                details: err.message
+        // Get Gemini API key from environment
+        const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+        
+        if (!GEMINI_API_KEY) {
+            console.error('GEMINI_API_KEY not set in .env');
+            return res.status(500).json({ 
+                success: false, 
+                error: 'Gemini AI is not configured. Please add GEMINI_API_KEY to .env file.' 
             });
-        });
+        }
+
+        // Extract base64 data (remove data:image/jpeg;base64, prefix)
+        const base64Data = image.includes(',') ? image.split(',')[1] : image;
+
+        // Call Gemini AI API
+        const geminiResponse = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`,
+            {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    contents: [{
+                        parts: [
+                            {
+                                text: `You are a student ID card scanner for Murang'a University of Technology. 
+Analyze this image of a student ID card and extract the following information in JSON format:
+{
+  "name": "Full student name in UPPERCASE",
+  "reg_number": "Registration number (format: XX000/0000/0000 or similar)",
+  "phone": "Phone number (format: 07XXXXXXXX or 01XXXXXXXX or +254XXXXXXXXX)",
+  "course": "Course or program name (if visible)"
+}
+
+IMPORTANT:
+- Extract EXACT text as shown on the ID card
+- For name: Use all capital letters
+- For reg_number: Include all slashes and numbers exactly
+- For phone: Normalize to 10-digit format starting with 0
+- If any field is not visible, use empty string ""
+- Return ONLY the JSON object, no additional text`
+                            },
+                            {
+                                inline_data: {
+                                    mime_type: 'image/jpeg',
+                                    data: base64Data
+                                }
+                            }
+                        ]
+                    }],
+                    generationConfig: {
+                        temperature: 0.1,
+                        topK: 32,
+                        topP: 1,
+                        maxOutputTokens: 2048,
+                    }
+                })
+            }
+        );
+
+        if (!geminiResponse.ok) {
+            const errorText = await geminiResponse.text();
+            console.error('Gemini API error:', errorText);
+            return res.status(500).json({
+                success: false,
+                error: 'Gemini AI request failed: ' + geminiResponse.statusText
+            });
+        }
+
+        const geminiResult = await geminiResponse.json();
+        console.log('Gemini API response:', JSON.stringify(geminiResult, null, 2));
+
+        // Extract the generated text
+        const generatedText = geminiResult?.candidates?.[0]?.content?.parts?.[0]?.text;
+        
+        if (!generatedText) {
+            return res.status(500).json({
+                success: false,
+                error: 'No response from Gemini AI'
+            });
+        }
+
+        // Parse the JSON response from Gemini
+        let extractedData;
+        try {
+            // Remove markdown code blocks if present
+            const cleanedText = generatedText.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+            extractedData = JSON.parse(cleanedText);
+        } catch (parseError) {
+            console.error('Failed to parse Gemini response:', generatedText);
+            return res.status(500).json({
+                success: false,
+                error: 'Failed to parse AI response',
+                raw: generatedText
+            });
+        }
+
+        // Validate and normalize the data
+        const result = {
+            success: true,
+            data: {
+                name: (extractedData.name || '').trim().toUpperCase(),
+                reg_number: (extractedData.reg_number || '').trim(),
+                phone: normalizePhone(extractedData.phone || ''),
+                course: (extractedData.course || '').trim()
+            }
+        };
+
+        res.json(result);
 
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        console.error('Gemini scan error:', error);
+        res.status(500).json({ 
+            success: false, 
+            error: error.message 
+        });
     }
 });
+
+// Helper function to normalize phone numbers
+function normalizePhone(phone) {
+    if (!phone) return '';
+    
+    // Remove all non-digits
+    let cleaned = phone.replace(/\D/g, '');
+    
+    // Handle +254 format
+    if (cleaned.startsWith('254') && cleaned.length === 12) {
+        cleaned = '0' + cleaned.substring(3);
+    }
+    
+    // Ensure it starts with 0 and is 10 digits
+    if (cleaned.length === 10 && (cleaned.startsWith('07') || cleaned.startsWith('01'))) {
+        return cleaned;
+    }
+    
+    return phone; // Return original if can't normalize
+}
 
 // Generate QR code endpoint
 app.post("/api/generate-qr", express.json(), async (req, res) => {
