@@ -1794,6 +1794,65 @@ app.get("/api/server-ip", (req, res) => {
     });
 });
 
+// Auto-cancel bookings that are 30+ minutes past start time without verification
+async function startBookingMonitor() {
+    setInterval(async () => {
+        try {
+            const today = localDateString();
+            const now = new Date();
+            const currentMinutes = now.getHours() * 60 + now.getMinutes();
+            
+            // Get all booked bookings for today
+            const bookings = await db.all(
+                'SELECT * FROM bookings WHERE status = \'booked\' AND booking_date = ?',
+                [today]
+            );
+            
+            for (const booking of bookings) {
+                if (!booking.start_time) continue; // Skip bookings without start time
+                
+                const [startHour, startMin] = booking.start_time.split(':').map(Number);
+                const bookingStartMinutes = startHour * 60 + startMin;
+                const minutesPastStart = currentMinutes - bookingStartMinutes;
+                
+                // If 30+ minutes past start time, auto-cancel
+                if (minutesPastStart >= 30) {
+                    console.log(`⏰ Auto-cancelling no-show booking #${booking.id} (${booking.rider_name}, Bike ${booking.bike})`);
+                    
+                    await db.run('UPDATE bookings SET status = \'cancelled\' WHERE "id" = ?', [booking.id]);
+                    
+                    // Release the bike if no other bookings today
+                    const other = await db.get(
+                        'SELECT "id" FROM bookings WHERE status = \'booked\' AND booking_date = ? AND LOWER(TRIM(bike)) IN (?, ?) AND "id" != ? LIMIT 1',
+                        [booking.booking_date, booking.bike, normalizeBikeNumber(booking.bike), booking.id]
+                    );
+                    
+                    if (!other) {
+                        await db.run('UPDATE bikes SET status = \'available\', note = NULL WHERE CAST("number" AS INTEGER) = ?', [Number(booking.bike)]);
+                    }
+                    
+                    // Broadcast cancellation
+                    if (app.locals.broadcastToAdmins) {
+                        app.locals.broadcastToAdmins({
+                            type: 'booking_auto_cancelled',
+                            data: { 
+                                id: booking.id, 
+                                bike: booking.bike, 
+                                rider_name: booking.rider_name,
+                                reason: 'No-show (30+ minutes past start time)'
+                            }
+                        });
+                    }
+                }
+            }
+        } catch (error) {
+            console.error('Booking monitor error:', error);
+        }
+    }, 60000); // Check every minute
+    
+    console.log('✅ Booking monitor started (auto-cancel no-shows after 30min)');
+}
+
 // Graceful shutdown
 process.on("SIGINT", async () => {
     await db.close();
