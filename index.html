@@ -996,6 +996,119 @@ h2 {
     width: 95% !important;
 }
 
+/* ===== Transactions Modal (Larger) ===== */
+.transactions-modal {
+    max-width: 1200px !important;
+    width: 95% !important;
+}
+
+.transactions-count {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: #dbeafe;
+    color: #1e40af;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.transactions-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.transactions-table th,
+.transactions-table td {
+    text-align: left;
+    padding: 12px 10px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.transactions-table th {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #64748b;
+    background: #f8fafc;
+    font-weight: 700;
+}
+
+.transactions-table tbody tr:hover { 
+    background: #f8fafc; 
+}
+
+.transactions-table td {
+    color: #334155;
+}
+
+.transaction-type-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.transaction-type-booking {
+    background: #dbeafe;
+    color: #1e40af;
+}
+
+.transaction-type-ride {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.transaction-status-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.transaction-status-completed {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.transaction-status-pending {
+    background: #fef3c7;
+    color: #b45309;
+}
+
+.transaction-status-failed {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.transaction-amount {
+    font-weight: 700;
+    color: #0f172a;
+    font-size: 14px;
+}
+
+.transaction-ref {
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    color: #64748b;
+    background: #f1f5f9;
+    padding: 2px 6px;
+    border-radius: 4px;
+}
+
+.transaction-mpesa {
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    color: #15803d;
+    font-weight: 600;
+}
+
+
 .settings-modal .modal-header {
     display: flex;
     align-items: flex-start;
@@ -2182,6 +2295,12 @@ h2 {
                 <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></svg>
                 <span id="bookingsBadge" style="display: none; position: absolute; top: -3px; right: -3px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: #f59e0b; color: white; font-size: 10px; font-weight: 800; line-height: 18px; text-align: center;">0</span>
             </button>
+            <button onclick="openTransactions()" style="background: rgba(255,255,255,0.12); border: none; color: white; padding: 10px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; line-height: 0; cursor: pointer; transition: background 0.3s, transform 0.3s;"
+                    onmouseover="this.style.background='rgba(255,255,255,0.24)'; this.style.transform='scale(1.06)'"
+                    onmouseout="this.style.background='rgba(255,255,255,0.12)'; this.style.transform=''"
+                    title="Transactions" aria-label="Transactions">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            </button>
             <button onclick="openSettings()" style="background: rgba(255,255,255,0.12); border: none; color: white; padding: 10px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; line-height: 0; cursor: pointer; transition: background 0.3s, transform 0.3s;"
                     onmouseover="this.style.background='rgba(255,255,255,0.24)'; this.style.transform='rotate(30deg) scale(1.06)'"
                     onmouseout="this.style.background='rgba(255,255,255,0.12)'; this.style.transform=''"
@@ -2519,6 +2638,54 @@ h2 {
         <div class="modal-footer">
             <button class="modal-button secondary" onclick="closeBookings()">Close</button>
             <a class="modal-button primary" href="/book" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block;">Open Booking Page</a>
+        </div>
+    </div>
+</div>
+
+<!-- Transactions Modal -->
+<div class="modal-overlay" id="transactionsOverlay">
+    <div class="modal settings-modal transactions-modal" role="dialog" aria-modal="true" aria-label="Transactions">
+        <div class="modal-header">
+            <div class="modal-header-title">
+                <h3>
+                    <span class="modal-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
+                    <span>Payment Transactions<span class="transactions-count" id="transactionsModalCount">0</span></span>
+                </h3>
+            </div>
+            <div class="modal-header-controls">
+                <!-- Filter Toggle -->
+                <div class="bookings-filter-group">
+                    <label class="filter-label">Filter:</label>
+                    <div class="filter-toggle-group">
+                        <input type="date" id="transactionsDateFilter" class="bookings-date-input" title="Select specific date">
+                        <button type="button" class="filter-toggle-btn" id="transactionsTodayBtn" title="Show today's transactions">Today</button>
+                        <button type="button" class="filter-toggle-btn active" id="transactionsAllBtn" title="Show all transactions">All</button>
+                    </div>
+                </div>
+                <!-- Action Buttons -->
+                <div class="bookings-actions">
+                    <button type="button" class="action-btn" id="transactionsRefreshBtn" title="Refresh transactions list">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg>
+                        <span>Refresh</span>
+                    </button>
+                    <button type="button" class="action-btn" id="transactionsExportBtn" title="Export to CSV">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                        <span>Export</span>
+                    </button>
+                </div>
+            </div>
+            <button class="settings-close-btn" onclick="closeTransactions()" title="Close" aria-label="Close transactions">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+        </div>
+
+        <div class="modal-body" id="transactionsModalBody">
+            <div id="transactionsTableWrap">
+                <div class="bookings-empty">Loading transactions...</div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="modal-button secondary" onclick="closeTransactions()">Close</button>
         </div>
     </div>
 </div>
@@ -4636,6 +4803,218 @@ h2 {
         });
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && overlay.style.display === 'flex') closeBookings();
+        });
+    })();
+
+    // ===== TRANSACTIONS MODAL =====
+    async function openTransactions() {
+        document.getElementById('transactionsOverlay').style.display = 'flex';
+        await loadTransactions('all');
+    }
+
+    function closeTransactions() {
+        document.getElementById('transactionsOverlay').style.display = 'none';
+    }
+
+    let currentTransactionsMode = 'all';
+
+    async function loadTransactions(mode = 'all') {
+        currentTransactionsMode = mode;
+        const wrap = document.getElementById('transactionsTableWrap');
+        const dateFilter = document.getElementById('transactionsDateFilter');
+        const todayBtn = document.getElementById('transactionsTodayBtn');
+        const allBtn = document.getElementById('transactionsAllBtn');
+        
+        let selectedDate, heading, url;
+        
+        if (mode === 'all') {
+            selectedDate = null;
+            heading = 'All Transactions';
+            url = '/api/payments';
+            if (dateFilter) dateFilter.value = '';
+            if (todayBtn) todayBtn.classList.remove('active');
+            if (allBtn) allBtn.classList.add('active');
+        } else {
+            selectedDate = dateFilter ? (dateFilter.value || bookingLocalDateString()) : bookingLocalDateString();
+            heading = selectedDate === bookingLocalDateString() ? 'Today' : selectedDate;
+            url = `/api/payments?date=${encodeURIComponent(selectedDate)}`;
+            if (allBtn) allBtn.classList.remove('active');
+            if (selectedDate === bookingLocalDateString()) {
+                if (todayBtn) todayBtn.classList.add('active');
+            } else {
+                if (todayBtn) todayBtn.classList.remove('active');
+            }
+        }
+        
+        wrap.innerHTML = '<div class="bookings-empty">Loading transactions...</div>';
+        
+        try {
+            const res = await adminFetch(url);
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Failed to load transactions');
+            
+            let transactions = Array.isArray(data) ? data : [];
+            
+            // Filter by date if in date mode
+            if (mode === 'date' && selectedDate) {
+                transactions = transactions.filter(t => {
+                    const txDate = t.created_at ? t.created_at.split('T')[0] : '';
+                    return txDate === selectedDate;
+                });
+            }
+            
+            // Update count
+            document.getElementById('transactionsModalCount').textContent = transactions.length;
+            
+            if (!transactions.length) {
+                wrap.innerHTML = `
+                    <h4 class="bookings-section-title">Payment Transactions for ${escapeChartText(heading)}</h4>
+                    <p class="bookings-section-subtitle">All payment records from bookings and completed rides</p>
+                    <div class="bookings-empty">No transactions found</div>`;
+                return;
+            }
+            
+            wrap.innerHTML = `
+                <h4 class="bookings-section-title">Payment Transactions for ${escapeChartText(heading)}</h4>
+                <p class="bookings-section-subtitle">Total: ${transactions.length} transaction${transactions.length !== 1 ? 's' : ''}</p>
+                <div style="overflow-x: auto;">
+                    <table class="transactions-table">
+                        <thead>
+                            <tr>
+                                <th>Date & Time</th>
+                                <th>Type</th>
+                                <th>Customer</th>
+                                <th>Phone</th>
+                                <th>Amount</th>
+                                <th>Method</th>
+                                <th>M-Pesa Code</th>
+                                <th>Reference</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${transactions.map(t => {
+                                const type = t.payment_type || 'ride';
+                                const status = t.status || 'completed';
+                                const amount = parseFloat(t.amount || 0);
+                                const dateTime = t.created_at ? new Date(t.created_at).toLocaleString('en-GB', {
+                                    day: '2-digit',
+                                    month: '2-digit',
+                                    year: 'numeric',
+                                    hour: '2-digit',
+                                    minute: '2-digit'
+                                }) : 'N/A';
+                                
+                                return `
+                                    <tr>
+                                        <td>${escapeChartText(dateTime)}</td>
+                                        <td><span class="transaction-type-badge transaction-type-${type}">${escapeChartText(type)}</span></td>
+                                        <td>${escapeChartText(t.customer_name || 'N/A')}</td>
+                                        <td>${escapeChartText(t.customer_phone || 'N/A')}</td>
+                                        <td><span class="transaction-amount">KES ${amount.toFixed(2)}</span></td>
+                                        <td>${escapeChartText(t.payment_method || 'mpesa')}</td>
+                                        <td>${t.mpesa_code ? `<span class="transaction-mpesa">${escapeChartText(t.mpesa_code)}</span>` : '-'}</td>
+                                        <td>${t.payment_reference ? `<span class="transaction-ref">${escapeChartText(t.payment_reference)}</span>` : '-'}</td>
+                                        <td><span class="transaction-status-badge transaction-status-${status}">${escapeChartText(status)}</span></td>
+                                    </tr>
+                                `;
+                            }).join('')}
+                        </tbody>
+                    </table>
+                </div>`;
+                
+        } catch (err) {
+            console.error('Failed to load transactions:', err);
+            wrap.innerHTML = `<div class="bookings-empty" style="color: #dc2626;">Failed to load transactions: ${escapeChartText(err.message)}</div>`;
+        }
+    }
+
+    async function exportTransactionsCSV() {
+        try {
+            const res = await adminFetch('/api/payments');
+            const transactions = await res.json();
+            
+            if (!Array.isArray(transactions) || !transactions.length) {
+                await Modal.info('No transactions to export', 'Export');
+                return;
+            }
+            
+            // Create CSV content
+            const headers = ['Date', 'Time', 'Type', 'Customer', 'Phone', 'Amount', 'Method', 'M-Pesa Code', 'Reference', 'Status'];
+            const rows = transactions.map(t => {
+                const date = t.created_at ? new Date(t.created_at) : null;
+                return [
+                    date ? date.toLocaleDateString('en-GB') : 'N/A',
+                    date ? date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : 'N/A',
+                    t.payment_type || 'ride',
+                    t.customer_name || 'N/A',
+                    t.customer_phone || 'N/A',
+                    parseFloat(t.amount || 0).toFixed(2),
+                    t.payment_method || 'mpesa',
+                    t.mpesa_code || '',
+                    t.payment_reference || '',
+                    t.status || 'completed'
+                ];
+            });
+            
+            const csvContent = [
+                headers.join(','),
+                ...rows.map(row => row.map(cell => `"${cell}"`).join(','))
+            ].join('\n');
+            
+            // Download file
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+            link.setAttribute('href', url);
+            link.setAttribute('download', `transactions_${new Date().toISOString().split('T')[0]}.csv`);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            
+            await Modal.success(`Exported ${transactions.length} transactions to CSV`, 'Export Complete');
+        } catch (err) {
+            console.error('Export failed:', err);
+            await Modal.error('Failed to export transactions: ' + err.message, 'Export Error');
+        }
+    }
+
+    (function initTransactionsOverlay() {
+        const overlay = document.getElementById('transactionsOverlay');
+        if (!overlay) return;
+        
+        const dateFilter = document.getElementById('transactionsDateFilter');
+        if (dateFilter) {
+            dateFilter.value = bookingLocalDateString();
+            dateFilter.addEventListener('change', () => loadTransactions('date'));
+        }
+        
+        const todayBtn = document.getElementById('transactionsTodayBtn');
+        if (todayBtn) todayBtn.addEventListener('click', () => {
+            if (dateFilter) dateFilter.value = bookingLocalDateString();
+            loadTransactions('date');
+        });
+        
+        const allBtn = document.getElementById('transactionsAllBtn');
+        if (allBtn) allBtn.addEventListener('click', () => {
+            loadTransactions('all');
+        });
+        
+        const refreshBtn = document.getElementById('transactionsRefreshBtn');
+        if (refreshBtn) refreshBtn.addEventListener('click', () => {
+            loadTransactions(currentTransactionsMode);
+        });
+        
+        const exportBtn = document.getElementById('transactionsExportBtn');
+        if (exportBtn) exportBtn.addEventListener('click', exportTransactionsCSV);
+        
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay) closeTransactions();
+        });
+        
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && overlay.style.display === 'flex') closeTransactions();
         });
     })();
 
