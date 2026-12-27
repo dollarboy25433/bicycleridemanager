@@ -185,6 +185,14 @@ async function initPostgres() {
         CREATE UNIQUE INDEX IF NOT EXISTS idx_bookings_unique_active 
             ON bookings (LOWER(TRIM(bike)), booking_date, status) 
             WHERE status IN ('booked', 'pending_payment');
+        CREATE INDEX IF NOT EXISTS idx_bookings_status ON bookings (status);
+        CREATE INDEX IF NOT EXISTS idx_bookings_payment_ref ON bookings (payment_reference);
+        CREATE INDEX IF NOT EXISTS idx_bookings_created ON bookings (created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_rides_status ON rides (status);
+        CREATE INDEX IF NOT EXISTS idx_rides_bike ON rides (bike);
+        CREATE INDEX IF NOT EXISTS idx_rides_created ON rides (created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_payments_status ON payments (status);
+        CREATE INDEX IF NOT EXISTS idx_payments_created ON payments (created_at DESC);
         CREATE TABLE IF NOT EXISTS students (
             id SERIAL PRIMARY KEY,
             name TEXT NOT NULL,
@@ -325,6 +333,14 @@ async function initSqlite() {
     sqliteDb.run(`CREATE UNIQUE INDEX IF NOT EXISTS idx_bookings_unique_active 
         ON bookings (LOWER(TRIM(bike)), booking_date, status) 
         WHERE status IN ('booked', 'pending_payment')`);
+    sqliteDb.run('CREATE INDEX IF NOT EXISTS idx_bookings_status ON bookings (status)');
+    sqliteDb.run('CREATE INDEX IF NOT EXISTS idx_bookings_payment_ref ON bookings (payment_reference)');
+    sqliteDb.run('CREATE INDEX IF NOT EXISTS idx_bookings_created ON bookings (created_at DESC)');
+    sqliteDb.run('CREATE INDEX IF NOT EXISTS idx_rides_status ON rides (status)');
+    sqliteDb.run('CREATE INDEX IF NOT EXISTS idx_rides_bike ON rides (bike)');
+    sqliteDb.run('CREATE INDEX IF NOT EXISTS idx_rides_created ON rides (created_at DESC)');
+    sqliteDb.run('CREATE INDEX IF NOT EXISTS idx_payments_status ON payments (status)');
+    sqliteDb.run('CREATE INDEX IF NOT EXISTS idx_payments_created ON payments (created_at DESC)');
 
     sqliteDb.run(`
         CREATE TABLE IF NOT EXISTS students (

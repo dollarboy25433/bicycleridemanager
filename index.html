@@ -953,6 +953,17 @@ h2 {
     animation: fadeIn 0.3s ease;
 }
 
+/* Higher z-index for confirmation/alert modals */
+.modal-overlay.confirmation {
+    z-index: 2000;
+    background: rgba(15, 23, 42, 0.75);
+}
+
+.modal-overlay.alert {
+    z-index: 3000;
+    background: rgba(15, 23, 42, 0.8);
+}
+
 .modal-overlay.active {
     display: flex;
 }
@@ -1533,6 +1544,37 @@ h2 {
     font-weight: 600;
     transition: all 0.2s ease;
     min-width: 100px;
+    position: relative;
+}
+
+.modal-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none !important;
+}
+
+.modal-button.loading {
+    pointer-events: none;
+    color: transparent !important;
+}
+
+.modal-button.loading::after {
+    content: '';
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    top: 50%;
+    left: 50%;
+    margin-left: -8px;
+    margin-top: -8px;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    border-radius: 50%;
+    border-top-color: white;
+    animation: spin 0.6s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
 }
 
 .modal-button.primary {
@@ -1540,7 +1582,7 @@ h2 {
     color: white;
 }
 
-.modal-button.primary:hover {
+.modal-button.primary:hover:not(:disabled):not(.loading) {
     background: #1d4ed8;
     transform: translateY(-1px);
     box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
@@ -1551,7 +1593,7 @@ h2 {
     color: white;
 }
 
-.modal-button.success:hover {
+.modal-button.success:hover:not(:disabled):not(.loading) {
     background: #15803d;
     transform: translateY(-1px);
     box-shadow: 0 4px 12px rgba(22, 163, 74, 0.4);
@@ -1562,7 +1604,7 @@ h2 {
     color: white;
 }
 
-.modal-button.danger:hover {
+.modal-button.danger:hover:not(:disabled):not(.loading) {
     background: #b91c1c;
     transform: translateY(-1px);
     box-shadow: 0 4px 12px rgba(220, 38, 38, 0.4);
@@ -2646,7 +2688,7 @@ h2 {
 
             <button class="modal-button secondary" onclick="closeSettings()">Cancel</button>
 
-            <button class="modal-button primary" onclick="saveSettings()">Save Settings</button>
+            <button class="modal-button primary" id="saveSettingsBtn" onclick="saveSettings()">Save Settings</button>
 
         </div>
 
@@ -2720,6 +2762,14 @@ h2 {
             return new Promise((resolve) => {
                 this.resolvePromise = resolve;
 
+                // Set z-index class based on modal type
+                this.overlay.classList.remove('confirmation', 'alert');
+                if (config.type === 'confirm' || config.type === 'confirmation') {
+                    this.overlay.classList.add('confirmation');
+                } else if (config.type === 'alert' || config.type === 'error' || config.type === 'success') {
+                    this.overlay.classList.add('alert');
+                }
+
                 // Set icon
                 this.icon.innerHTML = config.icon || '❓';
                 this.icon.className = 'modal-icon ' + (config.iconType || 'info');
@@ -2772,7 +2822,7 @@ h2 {
         },
 
         close(result) {
-            this.overlay.classList.remove('active');
+            this.overlay.classList.remove('active', 'confirmation', 'alert');
             if (this.resolvePromise) {
                 this.resolvePromise(result);
                 this.resolvePromise = null;
@@ -2789,6 +2839,7 @@ h2 {
             };
 
             return this.show({
+                type: 'alert',
                 title: title,
                 message: message,
                 icon: icons[iconType] || icons.info,
@@ -2809,6 +2860,7 @@ h2 {
 
         confirm(message, title = 'Confirm', options = {}) {
             return this.show({
+                type: 'confirmation',
                 title: title,
                 message: message,
                 icon: options.icon || '❓',
@@ -3536,19 +3588,37 @@ h2 {
     // Initialize bike selector on page load
     initializeBikeSelector();
 
-    // API Helper functions
-    async function fetchRides() {
+    // API Helper functions with caching
+    async function fetchRides(useCache = true) {
+        const cacheKey = 'rides';
+        
+        if (useCache && Cache.has(cacheKey)) {
+            return Cache.get(cacheKey);
+        }
+        
         const response = await fetch('/api/rides');
         if (!response.ok) throw new Error('Failed to fetch rides');
         const data = await response.json();
-        return Array.isArray(data) ? data : [];
+        const rides = Array.isArray(data) ? data : [];
+        
+        Cache.set(cacheKey, rides, 30000); // Cache for 30 seconds
+        return rides;
     }
 
-    async function fetchStats() {
+    async function fetchStats(useCache = true) {
+        const cacheKey = 'stats';
+        
+        if (useCache && Cache.has(cacheKey)) {
+            return Cache.get(cacheKey);
+        }
+        
         const response = await fetch('/api/stats');
         if (!response.ok) throw new Error('Failed to fetch stats');
         const data = await response.json();
-        return (data && typeof data === 'object' && !Array.isArray(data)) ? data : {};
+        const stats = (data && typeof data === 'object' && !Array.isArray(data)) ? data : {};
+        
+        Cache.set(cacheKey, stats, 30000); // Cache for 30 seconds
+        return stats;
     }
 
     async function createRide(name, phone, national_id, bike) {
@@ -3563,6 +3633,9 @@ h2 {
             throw new Error(error.error || 'Failed to create ride');
         }
 
+        // Invalidate cache after creating ride
+        invalidateCache('ride');
+        
         return await response.json();
     }
 
@@ -4031,6 +4104,76 @@ h2 {
     }
 
     // Render function
+    // ========================================
+    // 💾 CACHING LAYER
+    // ========================================
+    const Cache = {
+        store: {},
+        ttl: {},
+        
+        set(key, value, ttlMs = 30000) {
+            this.store[key] = value;
+            this.ttl[key] = Date.now() + ttlMs;
+        },
+        
+        get(key) {
+            if (this.store[key] && Date.now() < this.ttl[key]) {
+                return this.store[key];
+            }
+            delete this.store[key];
+            delete this.ttl[key];
+            return null;
+        },
+        
+        has(key) {
+            return this.get(key) !== null;
+        },
+        
+        clear(pattern) {
+            if (pattern) {
+                Object.keys(this.store).forEach(key => {
+                    if (key.includes(pattern)) {
+                        delete this.store[key];
+                        delete this.ttl[key];
+                    }
+                });
+            } else {
+                this.store = {};
+                this.ttl = {};
+            }
+        },
+        
+        invalidate(...keys) {
+            keys.forEach(key => {
+                delete this.store[key];
+                delete this.ttl[key];
+            });
+        }
+    };
+
+    // Invalidate cache on data changes
+    function invalidateCache(type) {
+        switch(type) {
+            case 'ride':
+                Cache.invalidate('rides', 'stats');
+                break;
+            case 'booking':
+                Cache.invalidate('bookings', 'bikes');
+                break;
+            case 'bike':
+                Cache.invalidate('bikes');
+                break;
+            case 'settings':
+                Cache.invalidate('settings');
+                break;
+            default:
+                Cache.clear();
+        }
+    }
+
+    // ========================================
+    // 🔄 RENDER FUNCTION WITH CACHING
+    // ========================================
     async function render() {
         try {
             const [rides, stats] = await Promise.all([fetchRides(), fetchStats()]);
@@ -4112,6 +4255,11 @@ h2 {
 
                     case 'booking_created':
                     case 'booking_cancelled':
+                        // Invalidate cache and refresh
+                        invalidateCache('booking');
+                        await render();
+                        await updateBookingsBadge();
+                        break;
                         // Refresh bookings if modal is open
                         const bookingsOverlay = document.getElementById('bookingsOverlay');
                         if (bookingsOverlay && bookingsOverlay.style.display === 'flex') {
@@ -4492,6 +4640,14 @@ h2 {
     })();
 
     async function saveSettings() {
+        const saveBtn = document.getElementById('saveSettingsBtn');
+        
+        // Add loading state
+        if (saveBtn) {
+            saveBtn.classList.add('loading');
+            saveBtn.disabled = true;
+        }
+        
         try {
             const ratePerHour = parseFloat(document.getElementById('settingRatePerHour').value);
             const authPin = document.getElementById('settingAuthPin').value.trim();
@@ -4609,13 +4765,23 @@ h2 {
             RATE_PER_MINUTE = RATE_PER_HOUR / 60;
             AUTH_PIN = authPin;
 
+            // Invalidate cache
+            invalidateCache('settings');
+            
             closeSettings();
             await Modal.success('✅ Settings saved successfully!\n\nNew rate: Ksh ' + RATE_PER_HOUR + '/hour\nNew PIN: ' + AUTH_PIN + (adminPassword ? '\nPassword updated!' : '') + '\nTotal bikes: ' + totalBikes, '⚙️ Settings Updated');
 
             // Reload rides to reflect new rate
+            invalidateCache('ride');
             await render();
         } catch (error) {
             await Modal.error('Failed to save settings: ' + error.message);
+        } finally {
+            // Remove loading state
+            if (saveBtn) {
+                saveBtn.classList.remove('loading');
+                saveBtn.disabled = false;
+            }
         }
     }
 
