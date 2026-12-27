@@ -217,6 +217,7 @@ async function initPostgres() {
         CREATE INDEX IF NOT EXISTS idx_students_phone ON students (phone);
         INSERT INTO settings ("key", "value") VALUES 
             ('rate_per_hour', '50'), 
+            ('overtime_fine_rate', '5'),
             ('auth_pin', '9198'),
             ('admin_password', 'Soja@9198'),
             ('security_question', 'What is your favorite color?'),
@@ -376,6 +377,7 @@ async function initSqlite() {
     sqliteDb.run('CREATE INDEX IF NOT EXISTS idx_students_phone ON students (phone)');
 
     sqliteDb.run("INSERT OR IGNORE INTO settings (\"key\", \"value\") VALUES ('rate_per_hour', '50')");
+    sqliteDb.run("INSERT OR IGNORE INTO settings (\"key\", \"value\") VALUES ('overtime_fine_rate', '5')");
     sqliteDb.run("INSERT OR IGNORE INTO settings (\"key\", \"value\") VALUES ('auth_pin', '9198')");
     sqliteDb.run("INSERT OR IGNORE INTO settings (\"key\", \"value\") VALUES ('admin_password', 'Soja@9198')");
     sqliteDb.run("INSERT OR IGNORE INTO settings (\"key\", \"value\") VALUES ('security_question', 'What is your favorite color?')");

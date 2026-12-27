@@ -336,6 +336,10 @@ async function finalizeRide(rideId, end, payment, method = 'cash', reference = n
     let overtimeFine = 0;
     
     if (ride.booked_duration_hours && ride.booking_start_time) {
+        // Get overtime fine rate from settings
+        const fineRateSetting = await getSetting('overtime_fine_rate');
+        const overtimeFineRate = parseFloat(fineRateSetting) || 5;
+        
         // Parse booking start time
         const [startHour, startMin] = ride.booking_start_time.split(':').map(Number);
         const bookingStartTime = new Date(ride.start);
@@ -347,7 +351,7 @@ async function finalizeRide(rideId, end, payment, method = 'cash', reference = n
         // Calculate actual overtime
         if (end > expectedEndTime) {
             overtimeMinutes = Math.ceil((end - expectedEndTime) / (60 * 1000));
-            overtimeFine = overtimeMinutes * 5; // Ksh 5 per minute
+            overtimeFine = overtimeMinutes * overtimeFineRate;
         }
     }
 
@@ -1292,6 +1296,29 @@ app.get("/api/payments", async (req, res) => {
     }
 });
 
+// Verify booking by ticket code or M-Pesa code (admin only)
+app.get("/api/bookings/verify-code/:code", async (req, res) => {
+    try {
+        if (!await requireAdmin(req, res)) return;
+        const code = String(req.params.code || '').trim().toUpperCase();
+        if (!code) return res.status(400).json({ error: "Code is required" });
+        
+        const row = await db.get(
+            'SELECT * FROM bookings WHERE status = \'booked\' AND (UPPER(ticket_code) = ? OR UPPER(payment_reference) = ?) LIMIT 1',
+            [code, code]
+        );
+        
+        if (!row) {
+            return res.status(404).json({ error: "Invalid code or booking not found" });
+        }
+        
+        const booking = mapBookingRow(row);
+        res.json({ success: true, booking });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
 // Look up a booking ticket by ticket code or M-Pesa code (admin only)
 app.get("/api/bookings/ticket/:code", async (req, res) => {
     try {
@@ -1785,6 +1812,9 @@ db.initDatabase().then(() => {
 
         console.log(`\n💾 Database: ${db.driver === 'postgres' ? 'PostgreSQL (cloud)' : 'SQLite (local)'}`);
         console.log(`${'='.repeat(60)}\n`);
+        
+        // Start background job to auto-cancel no-show bookings
+        startBookingMonitor();
     });
 
     // WebSocket Server for QR Code Scanner and Real-time Dashboard Updates

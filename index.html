@@ -2753,6 +2753,12 @@ h2 {
                 <input class="settings-input" type="number" id="settingRatePerHour" min="1" step="1" placeholder="50">
 
                 <p class="settings-hint">Current: Ksh <span id="currentRate">50</span>/hour (<span id="currentRateMin">0.83</span>/min)</p>
+                
+                <label class="settings-field-label" for="settingOvertimeFineRate" style="margin-top: 20px;">Overtime Fine Rate (Ksh per minute)</label>
+
+                <input class="settings-input" type="number" id="settingOvertimeFineRate" min="1" step="1" placeholder="5">
+
+                <p class="settings-hint">Fine charged per minute when ride exceeds booked duration. Current: Ksh <span id="currentOvertimeFineRate">5</span>/min</p>
 
             </div>
 
@@ -4528,10 +4534,13 @@ h2 {
             RATE_PER_MINUTE = RATE_PER_HOUR / 60;
             AUTH_PIN = settings.auth_pin || '9198';
             PAYSTACK_CONFIGURED = Boolean(settings.paystack_configured);
+            const OVERTIME_FINE_RATE = parseFloat(settings.overtime_fine_rate) || 5;
 
             document.getElementById('settingRatePerHour').value = RATE_PER_HOUR;
             document.getElementById('currentRate').textContent = RATE_PER_HOUR;
             document.getElementById('currentRateMin').textContent = RATE_PER_MINUTE.toFixed(2);
+            document.getElementById('settingOvertimeFineRate').value = OVERTIME_FINE_RATE;
+            document.getElementById('currentOvertimeFineRate').textContent = OVERTIME_FINE_RATE;
             document.getElementById('settingAuthPin').value = AUTH_PIN;
             
             // Load auth settings
@@ -4781,17 +4790,49 @@ h2 {
     }
 
     async function verifyAndStartRide(bookingId, bike, name, phone, durationHours, startTime) {
-        const confirmed = await Modal.confirm(
-            `Start ride for ${name}?\n\nBike: ${String(parseInt(bike, 10)).padStart(3, '0')}\nBooked Duration: ${durationHours}hr${durationHours !== 1 ? 's' : ''}\nStart Time: ${startTime}\n\n⚠️ Fine: Ksh 5/min for any time beyond the booked duration.`,
-            'Verify & Start Ride',
+        // Prompt for ticket code or M-Pesa code
+        const code = await Modal.prompt(
+            `Verify Booking for ${name}\n\nPlease enter the ticket code or M-Pesa transaction code to verify this booking.`,
+            'Verify Booking',
             {
-                confirmText: 'Start Ride',
-                confirmClass: 'primary'
+                placeholder: 'Enter ticket code or M-Pesa code',
+                confirmText: 'Verify & Start',
+                required: true
             }
         );
-        if (!confirmed) return;
+        
+        if (!code) return; // User cancelled
         
         try {
+            // Verify the ticket/code first
+            const verifyRes = await adminFetch(`/api/bookings/verify-code/${encodeURIComponent(code)}`);
+            const verifyData = await verifyRes.json();
+            
+            if (!verifyRes.ok) {
+                await Modal.error(verifyData.error || 'Invalid ticket or M-Pesa code', 'Verification Failed');
+                return;
+            }
+            
+            // Check if the verified booking matches
+            if (verifyData.booking.id !== bookingId) {
+                await Modal.error(
+                    `This code belongs to a different booking:\n\nBike: ${String(parseInt(verifyData.booking.bike, 10)).padStart(3, '0')}\nRider: ${verifyData.booking.rider_name}\n\nPlease use the correct code for this booking.`,
+                    'Wrong Booking'
+                );
+                return;
+            }
+            
+            // Show confirmation with fine warning
+            const confirmed = await Modal.confirm(
+                `Start ride for ${name}?\n\nBike: ${String(parseInt(bike, 10)).padStart(3, '0')}\nBooked Duration: ${durationHours}hr${durationHours !== 1 ? 's' : ''}\nStart Time: ${startTime}\n\n⚠️ Fine: Ksh ${await getOvertimeFineRate()}/min for any time beyond the booked duration.`,
+                'Start Ride',
+                {
+                    confirmText: 'Start Ride',
+                    confirmClass: 'primary'
+                }
+            );
+            if (!confirmed) return;
+            
             // Start the ride via API
             const res = await adminFetch(`/api/bookings/${bookingId}/start-ride`, { 
                 method: 'POST',
@@ -4801,7 +4842,8 @@ h2 {
                     phone, 
                     bike,
                     booked_duration_hours: durationHours,
-                    start_time: startTime
+                    start_time: startTime,
+                    verification_code: code
                 })
             });
             const data = await res.json();
@@ -4811,11 +4853,20 @@ h2 {
             await Promise.all([loadBookings(currentBookingsMode), updateDashboard(), updateBikeStatuses(), updateBookingsBadge()]);
             
             await Modal.success(
-                `Ride started for ${name}!\n\nBike: ${String(parseInt(bike, 10)).padStart(3, '0')}\nBooked Duration: ${durationHours}hr${durationHours !== 1 ? 's' : ''}\n\nReminder: Ksh 5 per minute fine applies for overtime.`,
+                `Ride started for ${name}!\n\nBike: ${String(parseInt(bike, 10)).padStart(3, '0')}\nBooked Duration: ${durationHours}hr${durationHours !== 1 ? 's' : ''}\n\nReminder: Ksh ${await getOvertimeFineRate()} per minute fine applies for overtime.`,
                 'Ride Started'
             );
         } catch (err) {
             await Modal.error(err.message, 'Error Starting Ride');
+        }
+    }
+
+    async function getOvertimeFineRate() {
+        try {
+            const settings = await fetch('/api/settings').then(r => r.json());
+            return Number(settings.overtime_fine_rate) || 5;
+        } catch (e) {
+            return 5;
         }
     }
 
@@ -5120,6 +5171,7 @@ h2 {
         
         try {
             const ratePerHour = parseFloat(document.getElementById('settingRatePerHour').value);
+            const overtimeFineRate = parseFloat(document.getElementById('settingOvertimeFineRate').value);
             const authPin = document.getElementById('settingAuthPin').value.trim();
             const adminPassword = document.getElementById('settingAdminPassword').value;
             const securityQuestion = document.getElementById('settingSecurityQuestion').value.trim();
@@ -5129,6 +5181,12 @@ h2 {
             // Validate rate
             if (!ratePerHour || ratePerHour <= 0) {
                 await Modal.error('Please enter a valid rate per hour (greater than 0)');
+                return;
+            }
+
+            // Validate overtime fine rate
+            if (!overtimeFineRate || overtimeFineRate <= 0) {
+                await Modal.error('Please enter a valid overtime fine rate (greater than 0)');
                 return;
             }
 
@@ -5161,6 +5219,13 @@ h2 {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ value: ratePerHour.toString() })
+            });
+
+            // Save overtime fine rate
+            await fetch('/api/settings/overtime_fine_rate', {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ value: overtimeFineRate.toString() })
             });
 
             // Save PIN
