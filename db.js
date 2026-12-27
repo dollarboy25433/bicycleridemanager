@@ -197,7 +197,12 @@ async function initPostgres() {
         );
         CREATE INDEX IF NOT EXISTS idx_students_reg ON students (reg_number);
         CREATE INDEX IF NOT EXISTS idx_students_phone ON students (phone);
-        INSERT INTO settings ("key", "value") VALUES ('rate_per_hour', '50'), ('auth_pin', '9198')
+        INSERT INTO settings ("key", "value") VALUES 
+            ('rate_per_hour', '50'), 
+            ('auth_pin', '9198'),
+            ('admin_password', 'Soja@9198'),
+            ('security_question', 'What is your favorite color?'),
+            ('security_answer', 'blue')
             ON CONFLICT ("key") DO NOTHING;
     `);
 
@@ -337,6 +342,9 @@ async function initSqlite() {
 
     sqliteDb.run("INSERT OR IGNORE INTO settings (\"key\", \"value\") VALUES ('rate_per_hour', '50')");
     sqliteDb.run("INSERT OR IGNORE INTO settings (\"key\", \"value\") VALUES ('auth_pin', '9198')");
+    sqliteDb.run("INSERT OR IGNORE INTO settings (\"key\", \"value\") VALUES ('admin_password', 'Soja@9198')");
+    sqliteDb.run("INSERT OR IGNORE INTO settings (\"key\", \"value\") VALUES ('security_question', 'What is your favorite color?')");
+    sqliteDb.run("INSERT OR IGNORE INTO settings (\"key\", \"value\") VALUES ('security_answer', 'blue')");
 
     const bikesCheck = sqliteDb.exec("SELECT COUNT(*) as count FROM bikes");
     if (bikesCheck[0].values[0][0] === 0) {
